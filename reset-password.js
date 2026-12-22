@@ -39,7 +39,6 @@ try {
   fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
   console.log('');
   console.log('✅  Password updated successfully.');
-  console.log('    New password: ' + newPassword);
   console.log('');
   console.log('    Restart the server and log in with the new password.');
   console.log('');
