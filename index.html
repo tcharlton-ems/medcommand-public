@@ -1,0 +1,2549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MedCommand EMS Protocols</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHBhdGggZD0iTTMyIDMgTDU3IDEyIFYzMiBDNTcgNDcgNDYgNTcgMzIgNjEgQzE4IDU3IDcgNDcgNyAzMiBWMTIgWiIgZmlsbD0iIzBhMjU0MCIvPjxwYXRoIGQ9Ik0xMCAzNCBIMjMgTDI3IDI1IEwzMSA0NCBMMzUgMzQgSDU0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMTFkMmEiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4K">
+<!-- Home Screen icon and name (iPhone/iPad use apple-touch-icon; Android uses the manifest) -->
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/icons/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="MedCommand">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="/vendor/marked.min.js"></script>
+<script src="/vendor/purify.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --bg2: #111827;
+    --bg3: #1a2235;
+    --bg4: #212d42;
+    --border: #2a3a55;
+    --text: #e8edf5;
+    --text2: #9aafc8;
+    --text3: #5a7090;
+    --accent: #2979ff;
+    --link: #8ab8ff;
+    --accent2: #0d47a1;
+    --green: #00c853;
+    --red: #f44336;
+    --orange: #ff9800;
+    --yellow: #ffc107;
+    --purple: #9c27b0;
+    --teal: #00bcd4;
+    --card: #131c2e;
+    --shadow: 0 4px 24px rgba(0,0,0,0.5);
+    --radius: 10px;
+    --emt-color: #2979ff;
+    --paramedic-color: #9c27b0;
+    --aemt-color: #00bcd4;
+  }
+  .light-mode {
+    --link: #0d47a1;
+    --bg: #f0f4ff;
+    --bg2: #ffffff;
+    --bg3: #e8eef8;
+    --bg4: #dce6f5;
+    --border: #c5d3e8;
+    --text: #0d1b2e;
+    --text2: #3a5070;
+    --text3: #8090a8;
+    --card: #ffffff;
+    --shadow: 0 4px 24px rgba(0,0,0,0.1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    transition: background 0.3s, color 0.3s;
+    overflow-x: hidden;
+  }
+
+  /* ── Layout ── */
+  #app { display: flex; flex-direction: column; min-height: 100vh; }
+  #topbar {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--bg2); border-bottom: 1px solid var(--border);
+    padding: 0 12px; height: 56px; position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+    flex-wrap: nowrap;
+  }
+  #topbar .logo {
+    display: flex; align-items: center; gap: 6px;
+    font-weight: 700; font-size: 1.05rem; letter-spacing: 0.3px;
+    flex-shrink: 0; white-space: nowrap;
+  }
+  #topbar .logo span { color: var(--accent); }
+  #topbar .logo .logo-mark { width: 28px; height: 28px; flex-shrink: 0; overflow: visible; }
+  /* Light outline so the navy shield stands out on the dark bar */
+  #topbar .logo .shield { stroke: #dce6f5; stroke-width: 3; stroke-linejoin: round; }
+  .light-mode #topbar .logo .shield { stroke: none; }
+  #menu-btn {
+    display: none; background: none; border: none; color: var(--text);
+    font-size: 1.4rem; cursor: pointer; padding: 4px 6px; flex-shrink: 0;
+  }
+  #search-bar {
+    flex: 1; min-width: 0;
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 24px; padding: 7px 14px; color: var(--text);
+    font-size: 0.9rem; outline: none; transition: border-color 0.2s;
+  }
+  #search-bar:focus { border-color: var(--accent); }
+  #search-bar::placeholder { color: var(--text3); }
+  .topbar-actions {
+    display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+  }
+  .icon-btn {
+    background: none; border: none; color: var(--text2); font-size: 1.2rem;
+    cursor: pointer; padding: 6px; border-radius: 6px;
+    transition: color 0.2s, background 0.2s; flex-shrink: 0;
+  }
+  .icon-btn:hover { color: var(--text); background: var(--bg3); }
+
+  /* Server badge — full text on desktop, dot only on mobile */
+  #server-badge { font-size: 0.75rem; cursor: default; flex-shrink: 0; }
+  #server-badge .badge-dot {
+    display: none; width: 9px; height: 9px; border-radius: 50%;
+    background: var(--yellow);
+  }
+
+  #main { display: flex; flex: 1; }
+  #sidebar {
+    width: 260px; min-width: 260px; background: var(--bg2);
+    border-right: 1px solid var(--border); display: flex;
+    flex-direction: column; height: calc(100vh - 56px);
+    position: sticky; top: 56px; overflow-y: auto; transition: transform 0.3s;
+  }
+  #content { flex: 1; padding: 24px; overflow-y: auto; min-width: 0; }
+
+  /* ── Sidebar ── */
+  .sidebar-section { padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .sidebar-section:last-child { border-bottom: none; }
+  .sidebar-header {
+    padding: 8px 16px; font-size: 0.7rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1.5px; color: var(--text3);
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 16px; cursor: pointer; border-radius: 0;
+    transition: background 0.15s, color 0.15s; font-size: 0.88rem; color: var(--text2);
+    border: none; background: none; width: 100%; text-align: left;
+  }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { background: var(--bg3); color: var(--accent); border-left: 3px solid var(--accent); }
+  .nav-item .tag-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .nav-item .count { margin-left: auto; font-size: 0.75rem; background: var(--bg4); padding: 1px 7px; border-radius: 10px; color: var(--text3); }
+
+  /* ── Protocol Set Selector ── */
+  #set-selector {
+    padding: 12px 16px; background: var(--bg3); border-bottom: 1px solid var(--border);
+  }
+  #set-selector select {
+    width: 100%; background: var(--bg2); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 10px; border-radius: 6px; font-size: 0.85rem; cursor: pointer;
+  }
+
+  /* ── Cards & Protocol List ── */
+  .page { display: none; animation: fadeIn 0.2s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .home-header {
+    background: linear-gradient(135deg, var(--bg3) 0%, var(--bg2) 100%);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 24px; margin-bottom: 24px;
+  }
+  .home-header h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 4px; }
+  .home-header .subtitle { color: var(--text2); font-size: 0.9rem; }
+  .meta-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 12px; border-radius: 16px; font-size: 0.78rem; font-weight: 600;
+  }
+  .badge-blue { background: rgba(41,121,255,0.15); color: var(--accent); border: 1px solid rgba(41,121,255,0.3); }
+  .badge-green { background: rgba(0,200,83,0.12); color: var(--green); border: 1px solid rgba(0,200,83,0.3); }
+  .badge-orange { background: rgba(255,152,0,0.12); color: var(--orange); border: 1px solid rgba(255,152,0,0.3); }
+  .badge-red { background: rgba(244,67,54,0.12); color: var(--red); border: 1px solid rgba(244,67,54,0.3); }
+
+  .section-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 14px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .protocol-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .protocol-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; cursor: pointer; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    position: relative; overflow: hidden;
+  }
+  .protocol-card::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  }
+  .protocol-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow); }
+  .protocol-card .card-title { font-weight: 600; font-size: 0.95rem; margin-bottom: 6px; }
+  .protocol-card .card-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .level-badge {
+    font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .tag-badge {
+    font-size: 0.7rem; padding: 2px 8px; border-radius: 4px;
+    background: var(--bg3); color: var(--text2); border: 1px solid var(--border);
+  }
+  .bookmark-star { position: absolute; top: 12px; right: 12px; font-size: 1rem; cursor: pointer; color: var(--text3); transition: color 0.2s; }
+  .bookmark-star.active { color: var(--yellow); }
+
+  /* ── Protocol Detail ── */
+  #protocol-detail { display: none; }
+  .protocol-detail-header {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; margin-bottom: 20px;
+  }
+  .protocol-detail-header h2 { font-size: 1.4rem; font-weight: 700; margin-bottom: 8px; }
+  .detail-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .back-btn {
+    display: inline-flex; align-items: center; gap: 6px; background: none;
+    border: 1px solid var(--border); color: var(--text2); padding: 6px 14px;
+    border-radius: 6px; cursor: pointer; font-size: 0.85rem; margin-bottom: 12px;
+    transition: background 0.2s, color 0.2s;
+  }
+  .back-btn:hover { background: var(--bg3); color: var(--text); }
+  .protocol-body {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px;
+  }
+  .protocol-body h1, .protocol-body h2, .protocol-body h3 { margin: 1em 0 0.5em; color: var(--text); }
+  .protocol-body img { max-width: 100%; height: auto; display: block; margin: 10px 0; border-radius: 6px; background: #fff; }
+  .protocol-body h1 { font-size: 1.4rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .protocol-body h2 { font-size: 1.15rem; color: var(--accent); }
+  .protocol-body h3 { font-size: 1rem; color: var(--text2); }
+  .protocol-body p { line-height: 1.7; margin-bottom: 0.8em; color: var(--text); }
+  .protocol-body ul, .protocol-body ol { padding-left: 1.5em; margin-bottom: 0.8em; }
+  .protocol-body li { line-height: 1.7; margin-bottom: 4px; }
+  .protocol-body table { width: 100%; border-collapse: collapse; margin-bottom: 1em; font-size: 0.9rem; }
+  .protocol-body th { background: var(--bg3); padding: 8px 12px; text-align: left; border: 1px solid var(--border); }
+  .protocol-body td { padding: 8px 12px; border: 1px solid var(--border); }
+  .protocol-body code { background: var(--bg3); padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
+  .protocol-body blockquote { border-left: 3px solid var(--accent); padding-left: 16px; color: var(--text2); margin-bottom: 0.8em; }
+  /* :visited is included so followed links don't turn the browser's dark purple */
+  .protocol-body a[href], .protocol-body a[href]:visited { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+  .protocol-body a[href]:hover { color: var(--text); }
+  .protocol-body hr { border: none; border-top: 1px solid var(--border); margin: 1.5em 0; }
+
+  /* ── Skill-level sections (colours injected dynamically via JS) ── */
+  .skill-section {
+    border-left: 5px solid #888;
+    border-radius: 0 8px 8px 0;
+    margin: 14px 0 6px 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .skill-section-header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 14px;
+    font-size: 0.72rem; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 1.2px;
+    color: #fff;
+    user-select: none;
+  }
+  .skill-section-header .skill-icon { font-size: 0.95rem; }
+  .skill-section-body {
+    padding: 12px 16px 6px 16px;
+    background: var(--card);
+  }
+  .skill-section-body > *:last-child { margin-bottom: 0; }
+
+  /* Legend strip shown at top of every protocol */
+  .skill-legend {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-bottom: 18px; padding: 10px 14px;
+    background: var(--bg3); border: 1px solid var(--border); border-radius: 8px;
+    font-size: 0.78rem;
+  }
+  .skill-legend-item {
+    display: flex; align-items: center; gap: 5px; font-weight: 700;
+  }
+  .skill-legend-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+  /* ── Calculators ── */
+  .calc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .calc-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; cursor: pointer; transition: border-color 0.2s;
+  }
+  .calc-card:hover { border-color: var(--accent); }
+  .calc-card h3 { font-size: 1rem; margin-bottom: 6px; }
+  .calc-card p { font-size: 0.85rem; color: var(--text2); }
+  .calc-modal {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    z-index: 1000; align-items: center; justify-content: center; padding: 20px;
+  }
+  .calc-modal.open { display: flex; }
+  .calc-content {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 28px; max-width: 480px; width: 100%; max-height: 90vh; overflow-y: auto;
+    box-shadow: var(--shadow);
+  }
+  .calc-content h2 { font-size: 1.2rem; margin-bottom: 16px; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 0.85rem; color: var(--text2); margin-bottom: 5px; }
+  .form-group input, .form-group select {
+    width: 100%; background: var(--bg3); border: 1px solid var(--border);
+    color: var(--text); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; outline: none;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .calc-result {
+    background: var(--bg3); border: 1px solid var(--border); border-radius: 8px;
+    padding: 16px; margin-top: 16px; font-size: 1rem;
+  }
+  .calc-result .result-value { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+  .calc-result .result-label { font-size: 0.85rem; color: var(--text2); margin-top: 4px; }
+  .btn { padding: 8px 20px; border-radius: 6px; border: none; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: opacity 0.2s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-secondary { background: var(--bg4); color: var(--text); }
+  .btn:hover { opacity: 0.85; }
+  .btn-row { display: flex; gap: 10px; margin-top: 16px; }
+
+  /* ── Admin ── */
+  .admin-section { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
+  .admin-section h3 { font-size: 1rem; font-weight: 700; margin-bottom: 14px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; font-size: 0.78rem; }
+  .input-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .input-field {
+    background: var(--bg3); border: 1px solid var(--border); color: var(--text);
+    padding: 7px 12px; border-radius: 6px; font-size: 0.9rem; outline: none; flex: 1; min-width: 160px;
+  }
+  .input-field:focus { border-color: var(--accent); }
+  .tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .tag-item {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font-size: 0.85rem;
+  }
+  .tag-item .color-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .tag-remove { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 1rem; padding: 0 2px; }
+  .tag-remove:hover { color: var(--red); }
+  .level-list { display: flex; flex-direction: column; gap: 8px; }
+  .level-item { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; }
+  .level-color-box { width: 24px; height: 24px; border-radius: 4px; flex-shrink: 0; cursor: pointer; border: 2px solid var(--border); }
+  .level-name { flex: 1; font-weight: 600; }
+  .protocol-editor {
+    background: var(--bg3); border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px 14px; width: 100%; color: var(--text); font-size: 0.9rem; font-family: 'Consolas', monospace;
+    resize: vertical; outline: none; min-height: 200px;
+  }
+  .protocol-editor:focus { border-color: var(--accent); }
+  .editor-preview { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; min-height: 100px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+  .tab {
+    padding: 5px 14px; border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+    background: var(--bg3); border: 1px solid var(--border); color: var(--text2); font-weight: 600;
+  }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .protocol-list-admin { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+  .admin-protocol-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-size: 0.88rem; }
+  .admin-protocol-item:hover { border-color: var(--accent); }
+
+  /* ── Login ── */
+  #login-modal {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    z-index: 2000; align-items: center; justify-content: center;
+  }
+  #login-modal.open { display: flex; }
+  .login-box {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 32px; max-width: 340px; width: 100%; box-shadow: var(--shadow);
+  }
+  .login-box h2 { font-size: 1.2rem; margin-bottom: 6px; }
+  .login-box p { font-size: 0.85rem; color: var(--text2); margin-bottom: 20px; }
+
+  /* ── Search Results ── */
+  .search-results { display: flex; flex-direction: column; gap: 10px; }
+  .search-item { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; cursor: pointer; transition: border-color 0.2s; }
+  .search-item:hover { border-color: var(--accent); }
+  .search-item h4 { font-size: 0.95rem; margin-bottom: 4px; }
+  .search-item p { font-size: 0.82rem; color: var(--text2); }
+  .search-highlight { background: rgba(41,121,255,0.3); border-radius: 2px; }
+  .no-results { text-align: center; padding: 40px; color: var(--text3); }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 3000;
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px 20px; box-shadow: var(--shadow); font-size: 0.88rem;
+    transform: translateY(80px); opacity: 0; transition: all 0.3s; pointer-events: none;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    /* Two-row topbar on mobile */
+    #topbar {
+      height: auto;
+      flex-wrap: wrap;
+      padding: 0;
+      gap: 0;
+    }
+
+    /* Row 1: menu + logo + action icons */
+    #topbar-row1 {
+      display: flex; align-items: center;
+      width: 100%; padding: 8px 10px; gap: 6px;
+    }
+
+    /* Row 2: search bar full width */
+    #topbar-row2 {
+      display: flex; width: 100%;
+      padding: 0 10px 8px; gap: 0;
+    }
+    #topbar-row2 #search-bar {
+      width: 100%; max-width: 100%;
+      border-radius: 20px; font-size: 1rem;
+      padding: 9px 14px;
+    }
+
+    /* Sidebar offset to account for taller topbar */
+    #sidebar {
+      position: fixed; left: 0; top: 0; bottom: 0; z-index: 200;
+      transform: translateX(-100%); width: 82vw; max-width: 300px;
+      height: 100vh;
+    }
+    #sidebar.open {
+      transform: translateX(0);
+      box-shadow: 4px 0 24px rgba(0,0,0,0.6);
+    }
+
+    #menu-btn { display: flex; }
+
+    /* Hide the logo text "Command" on very small screens, keep the shield and "Med" */
+    .logo-text-full { display: none; }
+    .logo-text-short { display: inline !important; }  /* beats its inline display:none */
+
+    /* Server badge: show colored dot only, no text */
+    #server-badge .badge-text { display: none; }
+    #server-badge .badge-dot  { display: inline-block; }
+    #server-badge { background: none !important; border: none !important; padding: 0 2px !important; }
+
+    /* Icon buttons slightly larger touch targets */
+    .icon-btn { padding: 8px; font-size: 1.25rem; }
+
+    #content { padding: 12px; }
+    .protocol-grid { grid-template-columns: 1fr; }
+    .calc-grid { grid-template-columns: 1fr; }
+    .home-header { padding: 16px; }
+    .home-header h1 { font-size: 1.3rem; }
+  }
+
+  /* Tablets (sidebar slides, search stays in one row) */
+  @media (min-width: 601px) and (max-width: 900px) {
+    #menu-btn { display: flex; }
+    #topbar-row1 { display: contents; }
+    #topbar-row2 { display: contents; }
+    #sidebar {
+      position: fixed; left: 0; top: 56px; bottom: 0; z-index: 200;
+      transform: translateX(-100%); width: 280px;
+    }
+    #sidebar.open { transform: translateX(0); box-shadow: 4px 0 20px rgba(0,0,0,0.5); }
+    #content { padding: 16px; }
+    .protocol-grid { grid-template-columns: 1fr; }
+    .calc-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Desktop: topbar rows are display:contents so items flow normally */
+  @media (min-width: 901px) {
+    #topbar-row1 { display: contents; }
+    #topbar-row2 { display: contents; }
+    #search-bar { max-width: 420px; margin: 0 auto; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+  .color-swatch { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .swatch { width: 24px; height: 24px; border-radius: 4px; cursor: pointer; border: 2px solid transparent; transition: border-color 0.2s; }
+  .swatch:hover, .swatch.selected { border-color: var(--text); }
+
+  .refresh-spinner { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .inline-block { display: inline-block; }
+
+  /* Container that holds the generated print document (hidden on screen) */
+  #print-root { display: none; }
+
+  /* ───────────────────────────────────────────────
+     PRINT — the content is PRE-PAGINATED in JS into letter-sized
+     .print-page containers that each physically carry the protocol
+     title, so the title appears on every page in every browser
+     (including Safari/iOS, which does not repeat <thead>). These base
+     sizes must exist outside @media print so JS can measure them.
+     ─────────────────────────────────────────────── */
+  .print-page {
+    /* Letter minus the @page side margins. The whole sheet (title + content) is
+       kept well under the 10in printable height: Safari takes extra room for its
+       own "Print headers and footers", and a sheet even slightly too tall spills
+       onto a second, blank page. */
+    width: 7.4in; box-sizing: border-box;
+    background:#fff; color:#0d1b2e;
+    font-family:'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  .pp-head .pp-title {
+    color:#1a4fa0; font-size:12pt; font-weight:700; line-height:1.25;
+    padding-bottom:3px; margin-bottom:7px; border-bottom:2px solid #c5d3e8;
+  }
+  /* Fixed height is for measuring only; @media print sets it back to auto. */
+  .pp-content { height: 8.5in; }
+  /* Denser type than on screen, so the book prints near its original length. */
+  .pp-content.protocol-body { font-size:9.5pt; line-height:1.35; padding:0; border:0; border-radius:0; background:#fff; }
+  .pp-content p, .pp-content li { line-height:1.35; }
+  .pp-content p { margin:0 0 0.4em; }
+  .pp-content li { margin-bottom:0.15em; }
+  .pp-content ul, .pp-content ol { margin-bottom:0.4em; }
+  .pp-content h1, .pp-content h2, .pp-content h3 { margin:0.6em 0 0.3em; line-height:1.25; }
+  .pp-content h1 { font-size:12pt; padding-bottom:3px; }
+  .pp-content h2 { font-size:11pt; }
+  .pp-content h3 { font-size:10pt; }
+  .pp-content table { font-size:8.5pt; margin-bottom:0.6em; }
+  .pp-content th, .pp-content td { padding:3px 6px; }
+  .pp-content .detail-meta { margin:0 0 5px; }
+  .pp-content .skill-legend { margin:0 0 5px; padding:3px 8px; }
+  .pp-content .skill-section { margin:5px 0; border-left-width:4px; overflow:visible; }
+  .pp-content .skill-section-header { padding:2px 10px; font-size:7.5pt; }
+  .pp-content .skill-section-body { padding:5px 10px 2px; background:#fff; }
+  .pp-content img { max-width:100%; height:auto; margin:5px 0 0; border-radius:0; }
+  .pp-content img + img { margin-top:0; }   /* Word can store one picture as strips */
+  .print-cover-page { text-align:center; }
+  .print-cover-page .logo-mark { width:1.1in; height:1.1in; }
+  .print-cover-page h1 { color:#1a4fa0; font-size:2rem; margin:10px 0; }
+  .print-cover-page .print-meta { color:#33465f; font-size:.85rem; }
+
+  @media print {
+    @page { size: letter; margin: 0.5in 0.55in; }
+
+    /* Force the light palette for paper while keeping accent/skill/tag colors. */
+    :root, body, body.light-mode {
+      --bg:#ffffff !important; --bg2:#ffffff !important; --bg3:#eef2f9 !important;
+      --bg4:#e3ebf7 !important; --border:#c5d3e8 !important; --card:#ffffff !important;
+      --text:#0d1b2e !important; --text2:#33465f !important; --text3:#5b6b82 !important;
+      --shadow:none !important;
+    }
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+    body, #app, #main, #content {
+      background:#fff !important; color:#0d1b2e !important;
+      display:block !important; height:auto !important; overflow:visible !important;
+    }
+    #topbar, #sidebar, #menu-btn, #server-badge, .topbar-actions, #set-selector,
+    .bookmark-star, #toast, .calc-modal, #login-modal, #editor-modal, .no-print {
+      display:none !important;
+    }
+    .page { display:none !important; }
+    body:not(.printing-all) .page.active { display:block !important; }  /* fallback for stray Ctrl+P */
+    body.printing-all #print-root { display:block !important; }
+    #content { padding:0 !important; }
+
+    /* One .print-page per physical sheet. */
+    .print-page { page-break-after: always; break-after: page; }
+    .print-page:last-child { page-break-after: auto; break-after: auto; }
+    /* Let the sheet shrink to its content: no empty space to spill, and a block
+       too tall for one page continues onto the next instead of being cut off. */
+    .pp-content { height:auto; overflow:visible; }
+
+    .protocol-body { color:#0d1b2e !important; }
+    .protocol-body h1, .protocol-body h2, .protocol-body h3 { color:#1a4fa0 !important; }
+    .protocol-body a { color:#1a4fa0 !important; text-decoration:none !important; }
+    .protocol-body table, .protocol-body th, .protocol-body td { border-color:#9fb3cf !important; }
+    .protocol-body img { border-radius:0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- TOP BAR — row 1: menu + logo + actions, row 2 (mobile only): search -->
+  <div id="topbar">
+    <div id="topbar-row1">
+      <button id="menu-btn" onclick="toggleSidebar()">☰</button>
+      <div class="logo" onclick="showPage('home')" title="Return to home" role="button" tabindex="0"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPage('home');}"
+           style="cursor:pointer;">
+        <svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><path class="shield" d="M32 3 L57 12 V32 C57 47 46 57 32 61 C18 57 7 47 7 32 V12 Z" fill="#0a2540"/><path d="M10 34 H23 L27 25 L31 44 L35 34 H54" fill="none" stroke="#e11d2a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span><span class="logo-text-short" style="display:none">Med</span><span class="logo-text-full">Med</span><span style="color:var(--accent)">Command</span></span>
+      </div>
+      <input type="text" id="search-bar" placeholder="Search protocols…" oninput="handleSearch(this.value)" style="display:none">
+      <div class="topbar-actions">
+        <span id="server-badge" class="badge badge-orange" title="Checking server…">
+          <span class="badge-dot" style="background:var(--yellow)"></span>
+          <span class="badge-text">⏳ Connecting</span>
+        </span>
+        <button class="icon-btn" onclick="toggleTheme()" title="Toggle Day/Night">🌙</button>
+        <button class="icon-btn" onclick="showPage('bookmarks')" title="Bookmarks">⭐</button>
+        <a class="icon-btn" href="/admin" target="_blank" rel="noopener" title="Admin / Protocol Editor" style="text-decoration:none;">⚙️</a>
+      </div>
+    </div>
+    <div id="topbar-row2">
+      <input type="text" id="search-bar-mobile" placeholder="Search protocols, medications…" oninput="handleSearch(this.value)">
+    </div>
+  </div>
+
+  <div id="main">
+    <!-- SIDEBAR -->
+    <div id="sidebar">
+      <div id="set-selector">
+        <select id="protocol-set-select" onchange="changeProtocolSet(this.value)">
+        </select>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-header">Navigation</div>
+        <button class="nav-item active" id="nav-home" onclick="showPage('home')">🏠 <span>Home</span></button>
+        <button class="nav-item" id="nav-search" onclick="showPage('search')">🔍 <span>Search</span></button>
+        <button class="nav-item" id="nav-calculators" onclick="showPage('calculators')">🧮 <span>Calculators</span></button>
+        <button class="nav-item" id="nav-bookmarks" onclick="showPage('bookmarks')">⭐ <span>Bookmarks</span></button>
+        <button class="nav-item" id="nav-about" onclick="showPage('about')">ℹ️ <span>About</span></button>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-header">Categories</div>
+        <div id="tag-nav"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-header">Skill Levels</div>
+        <div id="level-filter-nav"></div>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div id="content">
+
+      <!-- HOME PAGE -->
+      <div id="page-home" class="page active">
+        <div class="home-header">
+          <h1 id="home-title">EMS Protocols</h1>
+          <div class="subtitle" id="home-subtitle">Select a protocol category or search to begin</div>
+          <div class="meta-badges">
+            <span class="badge badge-green">🟢 <span id="home-status">Current</span></span>
+            <span class="badge badge-blue">🔄 Last Refresh: <span id="last-refresh">Never</span></span>
+            <span class="badge badge-orange">📋 <span id="protocol-count">0</span> Protocols</span>
+            <button class="badge badge-blue no-print" style="cursor:pointer;border:none;" onclick="printAllProtocols()" title="Print all protocols in this set (letter size)">🖨 Print All</button>
+          </div>
+        </div>
+        <div id="home-sections"></div>
+      </div>
+
+      <!-- PRINT-ALL CONTAINER (populated on demand, screen-hidden) -->
+      <div id="print-root"></div>
+
+      <!-- SEARCH PAGE -->
+      <div id="page-search" class="page">
+        <div class="section-title">🔍 Search Results</div>
+        <div id="search-results-list" class="search-results">
+          <div class="no-results">Start typing to search protocols…</div>
+        </div>
+      </div>
+
+      <!-- PROTOCOL DETAIL -->
+      <div id="page-protocol" class="page">
+        <div class="no-print" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button class="back-btn" onclick="goBack()">← Back</button>
+          <button class="back-btn" onclick="printCurrentProtocol()" title="Print this protocol (letter size)">🖨 Print</button>
+        </div>
+        <div class="protocol-detail-header">
+          <h2 id="detail-title"></h2>
+          <div class="detail-meta" id="detail-meta"></div>
+        </div>
+        <div class="protocol-body" id="detail-body"></div>
+      </div>
+
+      <!-- CALCULATORS PAGE -->
+      <div id="page-calculators" class="page">
+        <div class="section-title">🧮 Clinical Calculators</div>
+        <div class="calc-grid" id="calc-grid"></div>
+      </div>
+
+      <!-- BOOKMARKS PAGE -->
+      <div id="page-bookmarks" class="page">
+        <div class="section-title">⭐ Bookmarked Protocols</div>
+        <div id="bookmarks-list" class="protocol-grid"></div>
+      </div>
+
+      <!-- ABOUT PAGE -->
+      <div id="page-about" class="page">
+        <div class="section-title">ℹ️ About</div>
+        <div class="protocol-body" id="about-body"></div>
+      </div>
+
+      <!-- ADMIN PAGE -->
+      <div id="page-admin" class="page">
+        <div class="section-title">⚙️ Admin Settings</div>
+
+        <div class="admin-section">
+          <h3>Protocol Sets</h3>
+          <div class="input-row">
+            <input type="text" class="input-field" id="new-set-name" placeholder="Set name (e.g. ALS Protocols 2025)">
+            <input type="text" class="input-field" id="new-set-url" placeholder="Refresh URL (optional)">
+            <button class="btn btn-primary" onclick="addProtocolSet()">Add Set</button>
+          </div>
+          <div id="set-list" style="margin-top:12px; display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <div class="admin-section">
+          <h3>Manage Protocols</h3>
+          <div style="margin-bottom:10px">
+            <button class="btn btn-primary" onclick="openProtocolEditor(null)">+ New Protocol</button>
+          </div>
+          <div id="admin-protocol-list" class="protocol-list-admin"></div>
+        </div>
+
+        <div class="admin-section">
+          <h3>Category Tags</h3>
+          <div class="input-row">
+            <input type="text" class="input-field" id="new-tag-name" placeholder="Tag name">
+            <input type="color" id="new-tag-color" value="#2979ff" style="width:40px;height:32px;border:none;cursor:pointer;background:none;border-radius:4px;">
+            <button class="btn btn-primary" onclick="addTag()">Add Tag</button>
+          </div>
+          <div id="admin-tag-list" class="tag-list" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="admin-section">
+          <h3>Skill Level Colors</h3>
+          <div id="admin-levels-list" class="level-list"></div>
+          <div style="margin-top:12px;" class="input-row">
+            <input type="text" class="input-field" id="new-level-name" placeholder="Level name (e.g. EMT-B)">
+            <input type="color" id="new-level-color" value="#00c853" style="width:40px;height:32px;border:none;cursor:pointer;background:none;border-radius:4px;">
+            <button class="btn btn-primary" onclick="addLevel()">Add Level</button>
+          </div>
+        </div>
+
+        <div class="admin-section">
+          <h3>Admin Password</h3>
+          <div class="input-row">
+            <input type="password" class="input-field" id="new-password" placeholder="New password">
+            <button class="btn btn-primary" onclick="changePassword()">Update</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- CALCULATOR MODAL -->
+<div id="calc-modal" class="calc-modal">
+  <div class="calc-content">
+    <h2 id="calc-title"></h2>
+    <div id="calc-fields"></div>
+    <div id="calc-result" class="calc-result" style="display:none;"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="runCalc()">Calculate</button>
+      <button class="btn btn-secondary" onclick="closeCalc()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- PROTOCOL EDITOR MODAL -->
+<div id="editor-modal" class="calc-modal">
+  <div class="calc-content" style="max-width:700px;width:100%;">
+    <h2 id="editor-title">Edit Protocol</h2>
+    <div class="form-group">
+      <label>Title</label>
+      <input type="text" class="input-field" id="edit-prot-title" style="width:100%">
+    </div>
+    <div class="form-group">
+      <label>Protocol Set</label>
+      <select class="input-field" id="edit-prot-set" style="width:100%"></select>
+    </div>
+    <div class="form-group">
+      <label>Tags (comma separated)</label>
+      <input type="text" class="input-field" id="edit-prot-tags" style="width:100%" placeholder="medical, trauma">
+    </div>
+    <div class="form-group">
+      <label>Skill Level</label>
+      <select class="input-field" id="edit-prot-level" style="width:100%"></select>
+    </div>
+    <div class="form-group">
+      <label>Revision Date</label>
+      <input type="date" class="input-field" id="edit-prot-revised" style="width:100%">
+    </div>
+    <div class="form-group">
+      <label>Content (CommonMark Markdown)</label>
+      <div style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:0.78rem;color:var(--text2);line-height:1.7;">
+        <strong style="color:var(--text);">Skill-level sections</strong> — wrap any block of steps in a fence using the level's ID:<br>
+        <code style="background:var(--bg4);padding:1px 6px;border-radius:3px;color:var(--accent);">:::</code><em>levelid</em>
+        &nbsp;…content…&nbsp;
+        <code style="background:var(--bg4);padding:1px 6px;border-radius:3px;color:var(--accent);">:::</code>
+        &nbsp;— e.g.&nbsp;
+        <code style="background:var(--bg4);padding:1px 6px;border-radius:3px;color:var(--accent);">::: emt</code> … <code style="background:var(--bg4);padding:1px 6px;border-radius:3px;color:var(--accent);">:::</code>
+        &nbsp;then&nbsp;
+        <code style="background:var(--bg4);padding:1px 6px;border-radius:3px;color:var(--accent);">::: paramedic</code> … <code style="background:var(--bg4);padding:1px 6px;border-radius:3px;color:var(--accent);">:::</code>.
+        Sections can repeat and interleave freely. Use the <strong>Preview</strong> tab to verify rendering.
+      </div>
+      <div class="tabs">
+        <div class="tab active" onclick="switchEditorTab('write')">Write</div>
+        <div class="tab" onclick="switchEditorTab('preview')">Preview</div>
+      </div>
+      <textarea id="edit-prot-content" class="protocol-editor"></textarea>
+      <div id="editor-preview" class="editor-preview protocol-body" style="display:none;"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveProtocol()">Save</button>
+      <button class="btn btn-secondary" onclick="closeEditor()">Cancel</button>
+      <button class="btn" style="background:rgba(244,67,54,0.15);color:var(--red);margin-left:auto;" onclick="deleteProtocol()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOGIN MODAL -->
+<div id="login-modal" class="calc-modal">
+  <div class="login-box">
+    <h2>🔐 Admin Access</h2>
+    <p>Enter admin password to access settings</p>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" class="input-field" id="admin-password-input" style="width:100%" onkeydown="if(event.key==='Enter')checkAdminLogin()">
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="checkAdminLogin()">Login</button>
+      <button class="btn btn-secondary" onclick="closeAdminLogin()">Cancel</button>
+    </div>
+    <div id="login-error" style="color:var(--red);font-size:0.82rem;margin-top:8px;display:none;">Incorrect password</div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════
+// API + STATE LAYER
+// ══════════════════════════════════════════════════
+
+// Detect whether we are running against the Node server or standalone.
+// When served from the Node server, /api/state will respond with JSON.
+// When opened as a local file or plain static host, all API calls will
+// fail gracefully and the app falls back to localStorage.
+
+const API = '/api';
+let adminToken = null;          // set after successful /api/auth
+let serverMode = false;         // true once we confirm the API is reachable
+
+const STORE_KEY = 'medcmd_data';
+let state = {
+  darkMode: true,
+  lastRefresh: null,
+  activeSet: null,
+  bookmarks: [],        // bookmarks stay local — they are per-user
+  sets: [
+    { id: 'set1', name: 'ALS Protocols 2025', url: '' },
+    { id: 'set2', name: 'BLS Protocols 2025', url: '' }
+  ],
+  tags: [
+    { id: 'medical',        name: 'Medical',        color: '#2979ff' },
+    { id: 'trauma',         name: 'Trauma',         color: '#f44336' },
+    { id: 'pediatric',      name: 'Pediatric',      color: '#ff9800' },
+    { id: 'cardiology',     name: 'Cardiology',     color: '#e91e63' },
+    { id: 'respiratory',    name: 'Respiratory',    color: '#00bcd4' },
+    { id: 'obstetrics',     name: 'Obstetrics',     color: '#9c27b0' },
+    { id: 'procedure',      name: 'Procedure',      color: '#607d8b' },
+    { id: 'administrative', name: 'Administrative', color: '#795548' },
+    { id: 'appendix',       name: 'Appendix',       color: '#9e9e9e' }
+  ],
+  levels: [
+    { id: 'emt',       name: 'EMT',       color: '#2979ff' },
+    { id: 'aemt',      name: 'AEMT',      color: '#00bcd4' },
+    { id: 'paramedic', name: 'Paramedic', color: '#9c27b0' }
+  ],
+  protocols: [],
+  aboutContent: '## About MedCommand\n\nMedCommand is an EMS protocol reference application for field personnel.\n\nAdministrators can edit this page from the Protocol Editor under **Settings → About Page**.',
+  adminPassword: ''   // standalone mode only; set at first login
+};
+
+let currentPage = 'home';
+// Visited screens, newest last: { page, protocolId, winTop, contentTop }. The
+// protocol id matters: following a link goes from one protocol to another.
+let pageHistory = [{ page: 'home' }];
+let shownEntry = pageHistory[0];   // the entry on screen now; null once its scroll is saved
+let currentCalc = null;
+let editingProtocolId = null;
+let currentProtocolId = null;   // protocol currently open in the detail view (for printing)
+let activeLevelFilter = null;
+let activeTagFilter = null;
+
+// ── API helpers ──────────────────────────────────
+function authHeaders() {
+  const h = { 'Content-Type': 'application/json' };
+  if (adminToken) h['Authorization'] = 'Bearer ' + adminToken;
+  return h;
+}
+
+async function apiGet(path) {
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function apiPost(path, body) {
+  const r = await fetch(API + path, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) });
+  if (!r.ok) { const e = await r.json().catch(()=>({error:r.status})); throw new Error(e.error || r.status); }
+  return r.json();
+}
+
+async function apiPut(path, body) {
+  const r = await fetch(API + path, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(body) });
+  if (!r.ok) { const e = await r.json().catch(()=>({error:r.status})); throw new Error(e.error || r.status); }
+  return r.json();
+}
+
+async function apiDelete(path) {
+  const r = await fetch(API + path, { method: 'DELETE', headers: authHeaders() });
+  if (!r.ok) { const e = await r.json().catch(()=>({error:r.status})); throw new Error(e.error || r.status); }
+  return r.json();
+}
+
+// ── localStorage helpers (standalone / offline mode) ──
+function loadLocalState() {
+  try {
+    const saved = localStorage.getItem(STORE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      // Bookmarks always come from local storage
+      state = { ...state, ...parsed };
+    }
+  } catch(e) {}
+  if (!state.protocols.length) loadDefaultProtocols();
+  if (!state.activeSet && state.sets.length) state.activeSet = state.sets[0].id;
+}
+
+function saveLocalState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e) {}
+}
+
+// ── Unified save — writes to server if online, always writes bookmarks/UI prefs locally ──
+function saveState() {
+  // Always save bookmarks and UI preferences locally, plus a cached copy of
+  // the About content so the About page still renders when offline.
+  try {
+    const localOnly = { bookmarks: state.bookmarks, darkMode: state.darkMode, activeSet: state.activeSet, aboutContent: state.aboutContent };
+    localStorage.setItem('medcmd_local', JSON.stringify(localOnly));
+  } catch(e) {}
+}
+
+// Persist a full admin change to server (sets, tags, levels)
+async function pushStateToServer() {
+  if (!serverMode || !adminToken) return;
+  try {
+    await apiPut('/state', {
+      sets: state.sets,
+      tags: state.tags,
+      levels: state.levels,
+      lastRefresh: state.lastRefresh
+    });
+  } catch(e) { /* ignore — data is still in memory */ }
+}
+
+// ── Boot: try server first, fall back to localStorage ──
+async function loadState() {
+  // Always restore local-only prefs first
+  try {
+    const loc = JSON.parse(localStorage.getItem('medcmd_local') || '{}');
+    if (loc.bookmarks) state.bookmarks = loc.bookmarks;
+    if (typeof loc.darkMode !== 'undefined') state.darkMode = loc.darkMode;
+    if (loc.activeSet) state.activeSet = loc.activeSet;
+    if (typeof loc.aboutContent === 'string') state.aboutContent = loc.aboutContent;
+  } catch(e) {}
+
+  try {
+    const serverState = await apiGet('/state');
+    serverMode = true;
+    // Merge server state into local state (server wins for protocols/sets/tags/levels)
+    state.sets      = serverState.sets      || state.sets;
+    state.tags      = serverState.tags      || state.tags;
+    state.levels    = serverState.levels    || state.levels;
+    state.protocols = serverState.protocols || state.protocols;
+    if (typeof serverState.aboutContent === 'string') state.aboutContent = serverState.aboutContent;
+    state.lastRefresh = serverState.lastRefresh || new Date().toISOString();
+    if (!state.activeSet || !state.sets.find(s => s.id === state.activeSet)) {
+      state.activeSet = state.sets[0]?.id || null;
+    }
+    // Cache the full server state (including protocols) to localStorage so the
+    // app still works with no internet / airplane mode on the next launch.
+    saveLocalState();
+    updateServerBadge(true);
+  } catch(e) {
+    // Server not available — fall back to the last cached copy in localStorage
+    serverMode = false;
+    loadLocalState();
+    updateServerBadge(false);
+  }
+}
+
+function updateServerBadge(online) {
+  const el = document.getElementById('server-badge');
+  if (!el) return;
+  const dot  = el.querySelector('.badge-dot');
+  const text = el.querySelector('.badge-text');
+  if (online) {
+    if (dot)  { dot.style.background = 'var(--green)'; }
+    if (text) { text.textContent = '🟢 Server'; }
+    el.title = 'Connected to MedCommand server — changes sync to all devices';
+    el.style.color = 'var(--green)';
+    el.className = 'badge badge-green';
+  } else {
+    if (dot)  { dot.style.background = 'var(--yellow)'; }
+    if (text) { text.textContent = '🟡 Local'; }
+    el.title = 'Running in standalone mode — changes saved to this browser only';
+    el.style.color = 'var(--yellow)';
+    el.className = 'badge badge-orange';
+  }
+}
+
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  sb.classList.toggle('open');
+  // On mobile, fix the sidebar top to account for the two-row topbar height
+  if (window.innerWidth <= 600) {
+    sb.style.top = '0';
+  } else {
+    const topbarH = document.getElementById('topbar').offsetHeight;
+    sb.style.top = topbarH + 'px';
+  }
+}
+
+// ══════════════════════════════════════════════════
+// DEFAULT PROTOCOLS
+// ══════════════════════════════════════════════════
+function loadDefaultProtocols() {
+  state.protocols = [];  // none shipped; add your own in the editor
+}
+
+// ══════════════════════════════════════════════════
+// INITIALIZATION
+// ══════════════════════════════════════════════════
+async function init() {
+  applyTheme();
+  await loadState();
+  saveState();   // cache About content + prefs locally for offline use
+  renderSetSelector();
+  renderTagNav();
+  renderLevelNav();
+  renderHome();
+  renderCalcs();
+  await refreshOnLaunch();
+}
+
+async function refreshOnLaunch() {
+  if (serverMode) {
+    try {
+      const r = await apiPost('/refresh', {});
+      state.lastRefresh = r.lastRefresh;
+    } catch(e) {
+      state.lastRefresh = new Date().toISOString();
+    }
+  } else {
+    state.lastRefresh = new Date().toISOString();
+    saveLocalState();
+  }
+  updateLastRefresh();
+}
+
+function updateLastRefresh() {
+  const el = document.getElementById('last-refresh');
+  if (el && state.lastRefresh) {
+    const d = new Date(state.lastRefresh);
+    el.textContent = d.toLocaleString();
+  }
+}
+
+// ══════════════════════════════════════════════════
+// THEME
+// ══════════════════════════════════════════════════
+function applyTheme() {
+  document.body.classList.toggle('light-mode', !state.darkMode);
+  const btn = document.querySelector('.icon-btn[title="Toggle Day/Night"]');
+  if (btn) btn.textContent = state.darkMode ? '🌙' : '☀️';
+}
+
+function toggleTheme() {
+  state.darkMode = !state.darkMode;
+  applyTheme();
+  saveState();
+}
+
+// ══════════════════════════════════════════════════
+// SIDEBAR
+// ══════════════════════════════════════════════════
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+function renderSetSelector() {
+  const sel = document.getElementById('protocol-set-select');
+  sel.innerHTML = state.sets.map(s =>
+    `<option value="${esc(s.id)}" ${s.id === state.activeSet ? 'selected' : ''}>${esc(s.name)}</option>`
+  ).join('');
+}
+
+function changeProtocolSet(id) {
+  state.activeSet = id;
+  activeLevelFilter = null;
+  activeTagFilter = null;
+  saveState();
+  renderHome();
+  renderTagNav();
+  showPage('home');
+}
+
+function renderTagNav() {
+  const container = document.getElementById('tag-nav');
+  const counts = {};
+  state.protocols.filter(p => p.setId === state.activeSet).forEach(p => {
+    (p.tags || []).forEach(t => { counts[t] = (counts[t] || 0) + 1; });
+  });
+  container.innerHTML = state.tags.map(t => `
+    <button class="nav-item ${activeTagFilter === t.id ? 'active' : ''}" onclick="filterByTag('${esc(t.id)}')">
+      <span class="tag-dot" style="background:${t.color}"></span>
+      ${esc(t.name)}
+      <span class="count">${counts[t.id] || 0}</span>
+    </button>
+  `).join('');
+}
+
+function renderLevelNav() {
+  const container = document.getElementById('level-filter-nav');
+  container.innerHTML = state.levels.map(l => `
+    <button class="nav-item ${activeLevelFilter === l.id ? 'active' : ''}" onclick="filterByLevel('${esc(l.id)}')">
+      <span class="tag-dot" style="background:${l.color}"></span>
+      ${esc(l.name)}
+    </button>
+  `).join('');
+}
+
+function filterByTag(tagId) {
+  activeTagFilter = activeTagFilter === tagId ? null : tagId;
+  activeLevelFilter = null;
+  renderTagNav();
+  renderLevelNav();
+  renderHome();
+  showPage('home');
+}
+
+function filterByLevel(levelId) {
+  activeLevelFilter = activeLevelFilter === levelId ? null : levelId;
+  activeTagFilter = null;
+  renderLevelNav();
+  renderTagNav();
+  renderHome();
+  showPage('home');
+}
+
+// ══════════════════════════════════════════════════
+// HOME
+// ══════════════════════════════════════════════════
+function renderHome() {
+  const setInfo = state.sets.find(s => s.id === state.activeSet);
+  document.getElementById('home-title').textContent = setInfo ? setInfo.name : 'EMS Protocols';
+
+  let protos = state.protocols.filter(p => p.setId === state.activeSet);
+  if (activeTagFilter) protos = protos.filter(p => (p.tags || []).includes(activeTagFilter));
+  if (activeLevelFilter) protos = protos.filter(p => p.level === activeLevelFilter);
+
+  document.getElementById('protocol-count').textContent = protos.length;
+  updateLastRefresh();
+
+  const container = document.getElementById('home-sections');
+  if (!protos.length) {
+    container.innerHTML = '<div class="no-results" style="padding:40px;text-align:center;color:var(--text3);">No protocols found. Add protocols in Admin settings.</div>';
+    return;
+  }
+
+  // Group by first tag
+  const grouped = {};
+  protos.forEach(p => {
+    const tagId = (p.tags && p.tags[0]) || 'other';
+    if (!grouped[tagId]) grouped[tagId] = [];
+    grouped[tagId].push(p);
+  });
+
+  container.innerHTML = Object.entries(grouped).map(([tagId, protocols]) => {
+    const tag = state.tags.find(t => t.id === tagId) || { name: 'Other', color: '#9e9e9e' };
+    const cards = protocols.map(p => renderProtocolCard(p)).join('');
+    return `
+      <div class="section-title">
+        <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${tag.color};"></span>
+        ${esc(tag.name)}
+      </div>
+      <div class="protocol-grid">${cards}</div>
+    `;
+  }).join('');
+
+  // Attach bookmark star handlers
+  document.querySelectorAll('.bookmark-star').forEach(star => {
+    star.addEventListener('click', e => {
+      e.stopPropagation();
+      toggleBookmark(star.dataset.id);
+      star.classList.toggle('active', state.bookmarks.includes(star.dataset.id));
+    });
+  });
+}
+
+function renderProtocolCard(p) {
+  const level = state.levels.find(l => l.id === p.level);
+  const levelBadge = level ? `<span class="level-badge" style="background:${level.color}22;color:${level.color};border:1px solid ${level.color}44;">${esc(level.name)}</span>` : '';
+  const tagBadges = (p.tags || []).map(tId => {
+    const t = state.tags.find(t => t.id === tId);
+    return t ? `<span class="tag-badge" style="border-color:${t.color}44;color:${t.color};">${esc(t.name)}</span>` : '';
+  }).join('');
+  const isBookmarked = state.bookmarks.includes(p.id);
+  const level0 = state.levels.find(l => l.id === p.level);
+  const borderColor = level0 ? level0.color : 'var(--border)';
+  return `
+    <div class="protocol-card" onclick="openProtocol('${esc(p.id)}')" style="border-left-color:${borderColor};">
+      <div class="card-title">${esc(p.title)}</div>
+      <div class="card-meta">${levelBadge}${tagBadges}</div>
+      <span class="bookmark-star ${isBookmarked ? 'active' : ''}" data-id="${p.id}">★</span>
+    </div>
+  `;
+}
+
+// ══════════════════════════════════════════════════
+// PROTOCOL DETAIL
+// ══════════════════════════════════════════════════
+function openProtocol(id) {
+  const p = state.protocols.find(pr => pr.id === id);
+  if (!p) return;
+  rememberScroll();
+  currentProtocolId = id;
+  document.getElementById('detail-title').textContent = p.title;
+
+  const level = state.levels.find(l => l.id === p.level);
+  const levelBadge = level ? `<span class="level-badge" style="background:${level.color}22;color:${level.color};border:1px solid ${level.color}44;">${esc(level.name)}</span>` : '';
+  const tagBadges = (p.tags || []).map(tId => {
+    const t = state.tags.find(t => t.id === tId);
+    return t ? `<span class="tag-badge" style="border-color:${t.color}44;color:${t.color};">${esc(t.name)}</span>` : '';
+  }).join('');
+  const revised = p.revised ? `<span style="color:var(--text3);font-size:0.8rem;">Revised: ${esc(p.revised)}</span>` : '';
+  document.getElementById('detail-meta').innerHTML = levelBadge + tagBadges + revised;
+
+  const bodyEl = document.getElementById('detail-body');
+  bodyEl.innerHTML = renderProtocolContent(p.content || '');
+
+  // Wire up internal protocol links
+  bodyEl.querySelectorAll('a[data-protocol]').forEach(a => {
+    a.addEventListener('click', e => { e.preventDefault(); openProtocol(a.dataset.protocol); });
+  });
+
+  showPage('protocol');
+}
+
+// ══════════════════════════════════════════════════
+// PRINTING (letter size, keeps the app color schema)
+// ══════════════════════════════════════════════════
+// Build the meta badge row (level + tags + revised) for a protocol — shared by
+// the detail view and the print document.
+function protocolMetaHtml(p) {
+  const level = state.levels.find(l => l.id === p.level);
+  const levelBadge = level ? `<span class="level-badge" style="background:${level.color}22;color:${level.color};border:1px solid ${level.color}44;">${esc(level.name)}</span>` : '';
+  const tagBadges = (p.tags || []).map(tId => {
+    const t = state.tags.find(t => t.id === tId);
+    return t ? `<span class="tag-badge" style="border-color:${t.color}44;color:${t.color};">${esc(t.name)}</span>` : '';
+  }).join('');
+  const revised = p.revised ? `<span style="color:var(--text3);font-size:0.8rem;">Revised: ${esc(p.revised)}</span>` : '';
+  return levelBadge + tagBadges + revised;
+}
+
+// Pre-pagination: the protocol content is split in JS into fixed letter-sized
+// .print-page containers, each one physically carrying the protocol title. This
+// guarantees the title appears on every page in every browser — Safari/iOS do
+// NOT repeat <thead>/running headers across printed pages, so we don't rely on
+// the print engine to repeat anything.
+
+function printTitleHead(p) {
+  return `<div class="pp-head"><div class="pp-title">${esc(p.title)}</div></div>`;
+}
+
+// Largest an image may print, in CSS px (96 per inch): the width inside a
+// skill-level section, and a height that leaves room for the section bar.
+const PRINT_IMG_MAX_W = 670, PRINT_IMG_MAX_H = 710;
+const printImageSizes = new Map();   // image src -> { w, h }, filled by preloadProtocolImages
+
+// Split one protocol into .print-page elements appended to `root`.
+function paginateProtocolInto(root, p) {
+  const headHtml = printTitleHead(p);
+
+  // Render the protocol body, then flatten into placeable items. Skill-level
+  // sections are tracked so a section spanning pages re-opens (colored header
+  // and all) on the continuation page.
+  const tmp = document.createElement('div');
+  tmp.className = 'protocol-body';
+  tmp.innerHTML = renderProtocolContent(p.content || '');
+
+  // Give images their printed size up front. Freshly inserted images have no
+  // size until they load, and would otherwise be measured as 0px tall.
+  tmp.querySelectorAll('img').forEach(img => {
+    const natural = printImageSizes.get(img.getAttribute('src')) || {};
+    const w = +img.getAttribute('width') || natural.w, h = +img.getAttribute('height') || natural.h;
+    if (!w || !h) return;
+    const k = Math.min(1, PRINT_IMG_MAX_W / w, PRINT_IMG_MAX_H / h);
+    img.style.width = Math.round(w * k) + 'px';
+    img.style.aspectRatio = w + ' / ' + h;
+  });
+
+  // Every piece of `el` as a block element. Loose text and inline tags (which
+  // unusual HTML can leave between blocks) are gathered into paragraphs so they
+  // are not lost.
+  const INLINE = /^(A|ABBR|B|BR|CODE|DEL|EM|I|IMG|INS|MARK|S|SMALL|SPAN|STRONG|SUB|SUP|U)$/;
+  const blocksOf = (el) => {
+    const out = [];
+    let loose = null;
+    for (const n of Array.from(el.childNodes)) {
+      if (n.nodeType === 1 && !INLINE.test(n.tagName)) { loose = null; out.push(n); continue; }
+      if (n.nodeType !== 1 && n.nodeType !== 3) continue;
+      if (!loose) {
+        if (n.nodeType === 3 && !n.data.trim()) continue;
+        out.push(loose = document.createElement('p'));
+      }
+      loose.appendChild(n);
+    }
+    return out;
+  };
+
+  const items = [];
+  const meta = document.createElement('div');
+  meta.className = 'detail-meta';
+  meta.innerHTML = protocolMetaHtml(p);
+  items.push({ kind: 'plain', node: meta });
+
+  // The title is already at the top of every sheet, so skip a heading repeating it.
+  const norm = t => t.replace(/\s+/g, ' ').trim().toLowerCase();
+  const firstHeading = tmp.querySelector(':scope > h1, :scope > h2');
+  if (firstHeading && norm(firstHeading.textContent) === norm(p.title)) firstHeading.remove();
+
+  for (const child of blocksOf(tmp)) {
+    if (child.classList && child.classList.contains('skill-section')) {
+      const header = child.querySelector('.skill-section-header');
+      const sbody = child.querySelector('.skill-section-body');
+      items.push({
+        kind: 'section',
+        headerHTML: header ? header.outerHTML : '',
+        borderColor: child.style.borderLeftColor,
+        blocks: sbody ? blocksOf(sbody) : []
+      });
+    } else {
+      items.push({ kind: 'plain', node: child });
+    }
+  }
+
+  // `box` is where blocks currently go: the page itself, or the body of the
+  // skill-level section being filled. `section` is that section, if any.
+  let content, box, section = null, wrap = null;
+  const openSection = () => {
+    if (!section) { wrap = null; box = content; return; }
+    wrap = document.createElement('div');
+    wrap.className = 'skill-section';
+    wrap.style.borderLeftColor = section.borderColor;
+    wrap.innerHTML = section.headerHTML + '<div class="skill-section-body"></div>';
+    content.appendChild(wrap);
+    box = wrap.querySelector('.skill-section-body');
+  };
+  const newPage = () => {
+    const pg = document.createElement('div');
+    pg.className = 'print-page';
+    pg.innerHTML = headHtml + '<div class="pp-content protocol-body"></div>';
+    root.appendChild(pg);
+    content = pg.querySelector('.pp-content');
+    openSection();
+  };
+  const overflowing = () => content.scrollHeight > content.clientHeight + 1;
+  // Nothing placed on this page yet (an open, empty section doesn't count).
+  const pageIsEmpty = () => !box.children.length && content.children.length === (wrap ? 1 : 0);
+  // A heading, or a paragraph that is entirely bold (how the Word books do them).
+  const isHeading = n => {
+    if (/^H[1-6]$/.test(n.tagName)) return true;
+    const text = n.textContent.trim();
+    return n.tagName === 'P' && text && text.length < 120 &&
+      Array.from(n.querySelectorAll('strong')).map(b => b.textContent).join('').trim() === text;
+  };
+
+  // Move to a new page, taking along any heading left at the bottom of this one
+  // and dropping a section bar that has nothing under it.
+  const breakPage = () => {
+    const carried = [];
+    while (box.lastElementChild && isHeading(box.lastElementChild)) {
+      carried.unshift(box.lastElementChild);
+      box.lastElementChild.remove();
+    }
+    if (pageIsEmpty()) { carried.forEach(n => box.appendChild(n)); carried.length = 0; }
+    else if (wrap && !box.children.length) wrap.remove();
+    newPage();
+    carried.forEach(n => box.appendChild(n));
+  };
+
+  // Lists split between items and tables between rows (repeating the header
+  // row). Returns null for anything that has to stay in one piece.
+  const splitter = (node) => {
+    if (node.tagName === 'UL' || node.tagName === 'OL') {
+      let next = node.start || 1;
+      return { units: Array.from(node.children, li => [li]), shell() {
+        const el = node.cloneNode(false);
+        if (node.tagName === 'OL') el.start = next;
+        return { el, body: el, added() { next++; } };
+      } };
+    }
+    if (node.tagName === 'TABLE') {
+      // Rows joined by a rowspan stay together, so a merged cell is never cut.
+      const groups = [];
+      let until = 0;
+      Array.from(node.rows).forEach((tr, i) => {
+        if (tr.parentElement.tagName === 'THEAD') { until = i + 1; return; }
+        if (i >= until || !groups.length) groups.push([]);
+        groups[groups.length - 1].push(tr);
+        for (const c of tr.cells) until = Math.max(until, i + c.rowSpan);
+      });
+      // Repeat the header on every part: <thead>, or an all-bold first row
+      // (Word tables rarely mark a header). Dose columns need their labels.
+      const head = document.createElement('thead');
+      if (node.tHead) head.innerHTML = node.tHead.innerHTML;
+      else if (groups.length && groups[0].length === 1) {
+        const cells = Array.from(groups[0][0].cells).filter(c => c.textContent.trim());
+        const bold = c => Array.from(c.querySelectorAll('strong, b')).map(b => b.textContent).join('').trim() === c.textContent.trim();
+        if (cells.length > 1 && cells.every(bold)) head.appendChild(groups.shift()[0]);
+      }
+      return { units: groups, shell() {
+        const el = node.cloneNode(false);
+        if (head.children.length) el.appendChild(head.cloneNode(true));
+        const body = el.appendChild(document.createElement('tbody'));
+        return { el, body, added() {} };
+      } };
+    }
+    return null;
+  };
+
+  const place = (node) => {
+    box.appendChild(node);
+    if (!overflowing()) return;
+    // Lists, and tables longer than a page, fill the rest of this page.
+    // Everything else moves to the next page to stay whole.
+    const isList = node.tagName === 'UL' || node.tagName === 'OL';
+    const longTable = node.tagName === 'TABLE' && node.offsetHeight > content.clientHeight;
+    if (!isList && !longTable) {
+      if (!pageIsEmptyBut(node)) { node.remove(); breakPage(); box.appendChild(node); }
+      if (!overflowing()) return;
+    }
+    // A one-row table too tall for a page is a Word page layout, not data (the
+    // quick-reference columns): print its columns one after another.
+    if (node.tagName === 'TABLE' && node.rows.length === 1) {
+      const blocks = Array.from(node.rows[0].cells).flatMap(blocksOf);
+      node.remove();
+      blocks.forEach(place);
+      return;
+    }
+    // Pictures that together are too tall: shrink them all to fit the page.
+    const imgs = Array.from(node.querySelectorAll('img'));
+    if (imgs.length && node.tagName !== 'TABLE' && !isList) {
+      const tall = imgs.reduce((sum, i) => sum + i.offsetHeight, 0);
+      const k = (tall - (content.scrollHeight - content.clientHeight) - 4) / tall;
+      if (k > 0.3) imgs.forEach(i => { i.style.width = Math.floor(i.offsetWidth * k) + 'px'; });
+      if (!overflowing()) return;
+    }
+    const split = splitter(node);
+    if (!split) return;   // taller than a page: the browser flows it onto the next
+    node.remove();
+    let part = split.shell();
+    box.appendChild(part.el);
+    for (const unit of split.units) {
+      part.body.append(...unit);
+      if (overflowing()) {
+        const firstInPart = part.body.children.length === unit.length;
+        // A single unit taller than a page stays; the browser flows it on.
+        if (!(firstInPart && pageIsEmptyBut(part.el))) {
+          unit.forEach(n => n.remove());
+          if (firstInPart) part.el.remove();
+          breakPage();
+          part = split.shell();
+          box.appendChild(part.el);
+          part.body.append(...unit);
+        }
+      }
+      part.added();
+    }
+  };
+  // Is `node` the only thing on the page?
+  const pageIsEmptyBut = (node) => box.children.length === 1 && box.firstElementChild === node &&
+    content.children.length === 1;
+
+  newPage();
+  for (const it of items) {
+    if (it.kind === 'plain') {
+      section = null; wrap = null; box = content;
+      place(it.node);
+    } else if (it.blocks.length) {
+      section = it;
+      openSection();
+      it.blocks.forEach(place);
+    }
+  }
+}
+
+function printCoverPage(setName, count) {
+  const pg = document.createElement('div');
+  pg.className = 'print-page print-cover-page';
+  pg.innerHTML = `<div style="padding-top:2.2in;">
+    <svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><path class="shield" d="M32 3 L57 12 V32 C57 47 46 57 32 61 C18 57 7 47 7 32 V12 Z" fill="#0a2540"/><path d="M10 34 H23 L27 25 L31 44 L35 34 H54" fill="none" stroke="#e11d2a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1>${esc(setName)}</h1>
+    <div class="print-meta">${count} protocols &middot; Printed ${new Date().toLocaleDateString()}</div>
+  </div>`;
+  return pg;
+}
+
+// Embedded images must be decoded before pagination measures heights,
+// otherwise an image without size attributes measures 0px and overflows.
+function preloadProtocolImages(protocols) {
+  const srcs = new Set();
+  for (const p of protocols) {
+    for (const m of (p.content || '').matchAll(/data:image\/[^\s>)"]+/g)) srcs.add(m[0]);
+  }
+  return Promise.all([...srcs].map(src => {
+    const img = new Image();
+    img.src = src;
+    return (img.decode ? img.decode() : new Promise(r => { img.onload = r; img.onerror = r; }))
+      .then(() => printImageSizes.set(src, { w: img.naturalWidth, h: img.naturalHeight }))
+      .catch(() => {});
+  }));
+}
+
+// Build the paginated document in #print-root, then print and clean up.
+async function printDocument(protocols, withCover) {
+  if (protocols.some(p => (p.content || '').includes('data:image/'))) {
+    await preloadProtocolImages(protocols);
+  }
+  const root = document.getElementById('print-root');
+  root.innerHTML = '';
+  // Render offscreen but laid out, so heights can be measured during pagination.
+  root.style.cssText = 'display:block;position:absolute;left:-20000px;top:0;width:7.4in;background:#fff;';
+
+  if (withCover) {
+    const setName = (state.sets.find(s => s.id === state.activeSet) || {}).name || 'EMS Protocols';
+    root.appendChild(printCoverPage(setName, protocols.length));
+  }
+  protocols.forEach(p => paginateProtocolInto(root, p));
+
+  // Clear inline styles so the @media print rules control visibility.
+  root.style.cssText = '';
+  document.body.classList.add('printing-all');
+
+  const cleanup = () => {
+    document.body.classList.remove('printing-all');
+    root.innerHTML = '';
+    root.style.cssText = '';
+    window.removeEventListener('afterprint', cleanup);
+  };
+  window.addEventListener('afterprint', cleanup);
+  window.print();
+}
+
+// Print just the protocol currently open in the detail view.
+function printCurrentProtocol() {
+  const p = state.protocols.find(pr => pr.id === currentProtocolId);
+  if (!p) { window.print(); return; }
+  printDocument([p], false);
+}
+
+// Print every protocol in the active set (cover page + one protocol per section).
+function printAllProtocols() {
+  const protos = state.protocols.filter(p => p.setId === state.activeSet);
+  if (!protos.length) { toast('No protocols to print in this set'); return; }
+  printDocument(protos, true);
+}
+
+// Escape a string for safe interpolation into innerHTML templates.
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Sanitize rendered markdown before it reaches innerHTML. Protocol content
+// can originate from imported Word/Markdown files, so it is not trusted HTML.
+// Called after fixProtocolLinks so protocol: links (already converted to
+// data attributes) survive sanitization.
+function sanitizeHtml(html) {
+  return DOMPurify.sanitize(html);
+}
+
+// Pick black or white text for readable contrast against an arbitrary
+// user-configured background color (skill-level colors are freely chosen
+// in Settings and can be light, e.g. yellow, where white text fails contrast).
+function contrastText(hex) {
+  const c = (hex || '#888888').replace('#', '');
+  const r = parseInt(c.substr(0, 2), 16), g = parseInt(c.substr(2, 2), 16), b = parseInt(c.substr(4, 2), 16);
+  const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+  return yiq >= 128 ? '#111318' : '#fff';
+}
+
+// ── Core renderer: splits on ::: fences, renders each chunk, assembles HTML ──
+//
+// Strategy: parse the markdown line-by-line into an ordered list of "chunks":
+//   { type: 'plain', text: '...' }
+//   { type: 'skill', levelId: 'emt', text: '...' }
+//
+// Each chunk's text is passed to marked.parse() independently so marked never
+// sees a fence marker and cannot corrupt the structure.
+// The results are then wrapped in the appropriate HTML containers.
+
+// ── Embedded images ──
+// Images are stored inside the protocol as Markdown reference definitions at
+// the end of the content:   [img-ab12cd]: <data:image/png;base64,...> "800x600"
+// and used anywhere with   ![Caption][img-ab12cd]
+// Because each ::: chunk is parsed separately, definitions are pulled out once
+// and re-attached to whichever chunks reference them. The "WxH" title becomes
+// width/height attributes so layout (and print pagination) is correct before
+// the image finishes decoding.
+const IMG_DEF_RE = /^\[(img-[a-z0-9]+)\]:\s*<?(data:image\/[^\s>]+)>?(?:\s+"(\d+)x(\d+)")?\s*$/i;
+
+function splitImageDefs(md) {
+  const defs = new Map();
+  const body = [];
+  for (const line of md.split('\n')) {
+    const m = line.match(IMG_DEF_RE);
+    if (m) defs.set(m[1].toLowerCase(), line.trim());
+    else body.push(line);
+  }
+  return { body: body.join('\n'), defs };
+}
+
+function withImageDefs(text, defs) {
+  if (!defs.size) return text;
+  const used = new Set((text.match(/\]\[(img-[a-z0-9]+)\]/gi) || []).map(s => s.slice(2, -1).toLowerCase()));
+  const lines = [...used].filter(id => defs.has(id)).map(id => defs.get(id));
+  return lines.length ? text + '\n\n' + lines.join('\n') + '\n' : text;
+}
+
+function sizeImages(html) {
+  return html.replace(/<img([^>]*?) title="(\d+)x(\d+)"/g, '<img$1 width="$2" height="$3"');
+}
+
+function renderProtocolContent(md) {
+  const levelIds = state.levels.map(l => l.id.toLowerCase());
+  const { body: mdBody, defs: imgDefs } = splitImageDefs(md);
+  const lines = mdBody.split('\n');
+  const chunks = [];
+  let currentType = 'plain';
+  let currentLevel = null;
+  let buffer = [];
+
+  function flush() {
+    if (buffer.length) {
+      chunks.push({ type: currentType, levelId: currentLevel, text: buffer.join('\n') });
+    }
+    buffer = [];
+  }
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const openMatch = trimmed.match(/^:::\s*([a-zA-Z0-9_-]+)\s*$/);
+    const isClose = trimmed === ':::';
+
+    if (currentType === 'plain' && openMatch) {
+      const lid = openMatch[1].toLowerCase();
+      if (levelIds.includes(lid)) {
+        flush();
+        currentType = 'skill';
+        currentLevel = lid;
+        continue;
+      }
+    }
+
+    if (currentType === 'skill' && isClose) {
+      flush();
+      currentType = 'plain';
+      currentLevel = null;
+      continue;
+    }
+
+    buffer.push(line);
+  }
+  flush(); // flush any trailing content
+
+  // ── Build legend from skill chunks present ──
+  const usedLevels = [];
+  const seen = new Set();
+  for (const chunk of chunks) {
+    if (chunk.type === 'skill' && !seen.has(chunk.levelId)) {
+      seen.add(chunk.levelId);
+      usedLevels.push(chunk.levelId);
+    }
+  }
+
+  let html = '';
+
+  // Legend strip
+  if (usedLevels.length) {
+    const items = usedLevels.map(lid => {
+      const lvl = state.levels.find(l => l.id.toLowerCase() === lid) || { name: lid, color: '#888' };
+      return `<span class="skill-legend-item"><span class="skill-legend-dot" style="background:${lvl.color};"></span>${esc(lvl.name)}</span>`;
+    }).join('');
+    html += `<div class="skill-legend"><strong style="margin-right:6px;color:var(--text2);">Skill Levels:</strong>${items}</div>`;
+  }
+
+  // Render chunks
+  for (const chunk of chunks) {
+    const renderedMd = sizeImages(sanitizeHtml(fixProtocolLinks(marked.parse(withImageDefs(chunk.text, imgDefs)))));
+    if (chunk.type === 'plain') {
+      html += renderedMd;
+    } else {
+      const lvl = state.levels.find(l => l.id.toLowerCase() === chunk.levelId) || { name: chunk.levelId.toUpperCase(), color: '#888888' };
+      html += `
+        <div class="skill-section" style="border-left-color:${lvl.color};">
+          <div class="skill-section-header" style="background:${lvl.color};color:${contrastText(lvl.color)};">
+            <span class="skill-icon">🏥</span>${esc(lvl.name)} Scope
+          </div>
+          <div class="skill-section-body">${renderedMd}</div>
+        </div>`;
+    }
+  }
+
+  return html;
+}
+
+// Convert protocol: hrefs to data attributes so we can wire click handlers
+function fixProtocolLinks(html) {
+  return html.replace(/href="protocol:([^"]+)"/g, 'href="#" data-protocol="$1"');
+}
+
+function goBack() {
+  pageHistory.pop();   // the screen being left
+  shownEntry = null;
+  let prev;
+  // Skip any protocol that has been deleted since it was visited.
+  do { prev = pageHistory.pop() || { page: 'home' }; }
+  while (prev.page === 'protocol' && !state.protocols.some(p => p.id === prev.protocolId));
+
+  if (prev.page === 'protocol') openProtocol(prev.protocolId);
+  else showPage(prev.page);
+
+  // Return to where the reader was, e.g. at the link they followed.
+  window.scrollTo(0, prev.winTop || 0);
+  const contentEl = document.getElementById('content');
+  if (contentEl) contentEl.scrollTop = prev.contentTop || 0;
+}
+
+// ══════════════════════════════════════════════════
+// PAGES
+// ══════════════════════════════════════════════════
+// Save the scroll position of the screen being left, for goBack(). Must run
+// before its content is replaced, since shorter content moves the scroll.
+function rememberScroll() {
+  if (!shownEntry) return;
+  shownEntry.winTop = window.scrollY;
+  shownEntry.contentTop = document.getElementById('content')?.scrollTop || 0;
+  shownEntry = null;
+}
+
+function showPage(page) {
+  rememberScroll();
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const el = document.getElementById('page-' + page);
+  if (el) el.classList.add('active');
+  currentPage = page;
+  const protocolId = page === 'protocol' ? currentProtocolId : null;
+  // Reopening the same screen is not a new step, or Back would seem to do nothing.
+  const last = pageHistory[pageHistory.length - 1];
+  if (!last || last.page !== page || (last.protocolId || null) !== protocolId) {
+    pageHistory.push({ page, protocolId });
+  }
+  if (pageHistory.length > 50) pageHistory.shift();
+  shownEntry = pageHistory[pageHistory.length - 1];
+
+  // Update nav active states
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const navMap = { home: 'nav-home', search: 'nav-search', calculators: 'nav-calculators', bookmarks: 'nav-bookmarks', about: 'nav-about' };
+  if (navMap[page]) document.getElementById(navMap[page])?.classList.add('active');
+
+  if (page === 'bookmarks') renderBookmarks();
+  if (page === 'about') renderAbout();
+  if (page === 'admin') renderAdminPage();
+  if (page === 'search' && document.getElementById('search-bar').value) {
+    handleSearch(document.getElementById('search-bar').value);
+  }
+
+  // Close sidebar on mobile
+  if (window.innerWidth < 769) document.getElementById('sidebar').classList.remove('open');
+
+  // Reset scroll to the top on every navigation. Without this, switching pages
+  // keeps the previous scroll position, so a new page can open partway down
+  // (very noticeable on mobile, where the whole window scrolls).
+  window.scrollTo(0, 0);
+  const contentEl = document.getElementById('content');
+  if (contentEl) contentEl.scrollTop = 0;
+}
+
+// ══════════════════════════════════════════════════
+// SEARCH
+// ══════════════════════════════════════════════════
+function handleSearch(query) {
+  // Keep both search bars in sync
+  const bar1 = document.getElementById('search-bar');
+  const bar2 = document.getElementById('search-bar-mobile');
+  if (bar1 && bar1.value !== query) bar1.value = query;
+  if (bar2 && bar2.value !== query) bar2.value = query;
+
+  // Guard against showPage↔handleSearch mutual recursion: showPage('search')
+  // re-invokes handleSearch when a query is present, so only navigate if we
+  // aren't already on the search page.
+  if (query.trim() && currentPage !== 'search') showPage('search');
+  const list = document.getElementById('search-results-list');
+  if (!query.trim()) {
+    list.innerHTML = '<div class="no-results">Start typing to search protocols…</div>';
+    return;
+  }
+  const q = query.toLowerCase();
+  const results = state.protocols.filter(p =>
+    p.title.toLowerCase().includes(q) ||
+    (p.content || '').toLowerCase().includes(q) ||
+    (p.tags || []).some(t => t.includes(q))
+  );
+  if (!results.length) {
+    list.innerHTML = '<div class="no-results">No protocols found for "' + esc(query) + '"</div>';
+    return;
+  }
+  list.innerHTML = results.map(p => {
+    const snippet = getSnippet(p.content || '', q);
+    const level = state.levels.find(l => l.id === p.level);
+    return `
+      <div class="search-item" onclick="openProtocol('${esc(p.id)}')">
+        <h4>${highlight(p.title, q)}</h4>
+        ${level ? `<span class="level-badge" style="background:${level.color}22;color:${level.color};font-size:0.7rem;padding:1px 6px;border-radius:4px;">${esc(level.name)}</span>` : ''}
+        <p style="margin-top:6px;">${snippet}</p>
+      </div>
+    `;
+  }).join('');
+}
+
+function getSnippet(text, query) {
+  const plain = text.replace(/[#*`>|\-\[\]]/g, ' ').replace(/\s+/g, ' ');
+  const idx = plain.toLowerCase().indexOf(query);
+  if (idx < 0) return esc(plain.slice(0, 120)) + '…';
+  const start = Math.max(0, idx - 40);
+  const end = Math.min(plain.length, idx + 80);
+  return (start > 0 ? '…' : '') + highlight(plain.slice(start, end), query) + (end < plain.length ? '…' : '');
+}
+
+// HTML-escapes the text, then wraps query matches — output is innerHTML-safe.
+function highlight(text, query) {
+  const safe = esc(text);
+  if (!query) return safe;
+  const re = new RegExp('(' + esc(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+  return safe.replace(re, '<span class="search-highlight">$1</span>');
+}
+
+// ══════════════════════════════════════════════════
+// BOOKMARKS
+// ══════════════════════════════════════════════════
+function toggleBookmark(id) {
+  const idx = state.bookmarks.indexOf(id);
+  if (idx >= 0) { state.bookmarks.splice(idx, 1); toast('Bookmark removed'); }
+  else { state.bookmarks.push(id); toast('Protocol bookmarked ⭐'); }
+  saveState();
+}
+
+function renderAbout() {
+  const el = document.getElementById('about-body');
+  if (!el) return;
+  const md = state.aboutContent || '';
+  el.innerHTML = sanitizeHtml(fixProtocolLinks(marked.parse(md)));
+  // Wire any internal protocol links inside the About content
+  el.querySelectorAll('a[data-protocol]').forEach(a => {
+    a.addEventListener('click', e => { e.preventDefault(); openProtocol(a.dataset.protocol); });
+  });
+}
+
+function renderBookmarks() {
+  const list = document.getElementById('bookmarks-list');
+  const protos = state.protocols.filter(p => state.bookmarks.includes(p.id));
+  if (!protos.length) {
+    list.innerHTML = '<div class="no-results" style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text3);">No bookmarks yet. Star a protocol to save it here.</div>';
+    return;
+  }
+  list.innerHTML = protos.map(p => renderProtocolCard(p)).join('');
+  list.querySelectorAll('.bookmark-star').forEach(star => {
+    star.addEventListener('click', e => {
+      e.stopPropagation();
+      toggleBookmark(star.dataset.id);
+      renderBookmarks();
+    });
+  });
+}
+
+// ══════════════════════════════════════════════════
+// CALCULATORS
+// ══════════════════════════════════════════════════
+const CALCULATORS = [
+  {
+    id: 'glasgow', name: 'Glasgow Coma Scale (GCS)', desc: 'Eye, verbal, motor response scoring',
+    fields: [
+      { id: 'eye', label: 'Eye Opening', type: 'select', options: [['4','Spontaneous (4)'],['3','To voice (3)'],['2','To pain (2)'],['1','None (1)']] },
+      { id: 'verbal', label: 'Verbal Response', type: 'select', options: [['5','Oriented (5)'],['4','Confused (4)'],['3','Inappropriate words (3)'],['2','Sounds (2)'],['1','None (1)']] },
+      { id: 'motor', label: 'Motor Response', type: 'select', options: [['6','Obeys commands (6)'],['5','Localizes pain (5)'],['4','Withdraws (4)'],['3','Flexion (3)'],['2','Extension (2)'],['1','None (1)']] }
+    ],
+    calc(f) {
+      const score = +f.eye + +f.verbal + +f.motor;
+      const sev = score <= 8 ? 'Severe TBI' : score <= 12 ? 'Moderate TBI' : 'Mild / Normal';
+      return { value: score + '/15', label: sev, notes: score <= 8 ? '⚠️ Consider advanced airway' : '' };
+    }
+  },
+  {
+    id: 'parkland', name: 'Parkland Burn Formula', desc: 'IV fluid resuscitation for burn patients',
+    fields: [
+      { id: 'weight', label: 'Weight (kg)', type: 'number', placeholder: '70' },
+      { id: 'tbsa', label: 'TBSA Burned (%)', type: 'number', placeholder: '20' }
+    ],
+    calc(f) {
+      const total = 4 * +f.weight * +f.tbsa;
+      const first8 = total / 2;
+      const rate8h = (first8 / 8).toFixed(0);
+      return { value: total.toFixed(0) + ' mL', label: `Total in 24h (LR). First 8h: ${first8.toFixed(0)}mL @ ~${rate8h}mL/hr`, notes: 'Start from time of burn, not time of presentation.' };
+    }
+  },
+  {
+    id: 'apgar', name: 'APGAR Score', desc: 'Neonatal assessment at 1 and 5 minutes',
+    fields: [
+      { id: 'appearance', label: 'Appearance', type: 'select', options: [['0','Blue/pale all over (0)'],['1','Blue extremities, pink body (1)'],['2','Pink all over (2)']] },
+      { id: 'pulse', label: 'Pulse', type: 'select', options: [['0','Absent (0)'],['1','< 100 bpm (1)'],['2','≥ 100 bpm (2)']] },
+      { id: 'grimace', label: 'Grimace/Reflex', type: 'select', options: [['0','None (0)'],['1','Grimace (1)'],['2','Cry/cough/sneeze (2)']] },
+      { id: 'activity', label: 'Activity/Muscle Tone', type: 'select', options: [['0','Limp (0)'],['1','Some flexion (1)'],['2','Active motion (2)']] },
+      { id: 'respiration', label: 'Respiration', type: 'select', options: [['0','Absent (0)'],['1','Weak/irregular (1)'],['2','Strong cry (2)']] }
+    ],
+    calc(f) {
+      const s = +f.appearance + +f.pulse + +f.grimace + +f.activity + +f.respiration;
+      const interp = s >= 7 ? 'Normal — routine care' : s >= 4 ? 'Moderate concern — stimulate, O₂' : 'Critical — immediate resuscitation';
+      return { value: s + '/10', label: interp };
+    }
+  },
+  {
+    id: 'bmi', name: 'Pediatric Weight Estimate', desc: 'Broselow-based weight by age',
+    fields: [
+      { id: 'age', label: 'Age (years)', type: 'number', placeholder: '4' },
+      { id: 'method', label: 'Formula', type: 'select', options: [['broselow','Broselow (Age-based)'],['handband','Handband (2 × age + 8)']] }
+    ],
+    calc(f) {
+      const age = +f.age;
+      let weight;
+      if (f.method === 'handband') { weight = 2 * age + 8; }
+      else { weight = age < 1 ? 4 : age < 5 ? (2 * age + 8) : age < 10 ? (3 * age + 7) : (2.5 * age + 8); }
+      return { value: weight.toFixed(1) + ' kg', label: 'Estimated weight — use actual when possible' };
+    }
+  },
+  {
+    id: 'etco2', name: 'ETCO₂ Interpretation', desc: 'End-tidal CO₂ clinical interpretation guide',
+    fields: [
+      { id: 'etco2val', label: 'ETCO₂ Value (mmHg)', type: 'number', placeholder: '38' },
+      { id: 'context', label: 'Clinical Context', type: 'select', options: [['normal','Normal ventilation'],['cpr','CPR / Cardiac Arrest'],['intubated','Post-intubation'],['trend','Trending/change']] }
+    ],
+    calc(f) {
+      const v = +f.etco2val;
+      let label = '', notes = '';
+      if (f.context === 'cpr') {
+        if (v < 10) { label = 'Poor CPR quality / likely non-survivable'; notes = 'Improve compression quality; consider termination if persistent'; }
+        else if (v < 20) { label = 'Fair — improve CPR quality'; notes = 'Check rate, depth, recoil'; }
+        else { label = 'Good CPR quality'; notes = 'ROSC possible if sustained above 20'; }
+      } else {
+        if (v < 25) { label = 'Hyperventilation / low perfusion'; notes = 'Reduce rate; rule out PE, shock'; }
+        else if (v <= 45) { label = 'Normal range ✓'; notes = ''; }
+        else { label = 'Hypoventilation / hypercapnia'; notes = 'Increase rate/volume; assess for COPD, sedation'; }
+      }
+      return { value: v + ' mmHg', label, notes };
+    }
+  },
+  {
+    id: 'drip', name: 'IV Drip Rate Calculator', desc: 'Calculate drops per minute for IV infusions',
+    fields: [
+      { id: 'volume', label: 'Volume to Infuse (mL)', type: 'number', placeholder: '250' },
+      { id: 'time', label: 'Infusion Time (minutes)', type: 'number', placeholder: '60' },
+      { id: 'drop_factor', label: 'Drop Factor (gtts/mL)', type: 'select', options: [['10','Macro-drip 10'],['15','Macro-drip 15'],['20','Macro-drip 20'],['60','Micro-drip 60']] }
+    ],
+    calc(f) {
+      const rate = (+f.volume / +f.time) * +f.drop_factor;
+      const mlhr = (+f.volume / +f.time) * 60;
+      return { value: rate.toFixed(0) + ' gtts/min', label: `${mlhr.toFixed(0)} mL/hr` };
+    }
+  },
+  {
+    id: 'stroke', name: 'Cincinnati Stroke Scale', desc: 'Prehospital stroke identification',
+    fields: [
+      { id: 'facial', label: 'Facial Droop', type: 'select', options: [['0','Normal — equal movement (0)'],['1','Abnormal — unequal movement (1)']] },
+      { id: 'arm', label: 'Arm Drift', type: 'select', options: [['0','Normal — both hold equally (0)'],['1','Abnormal — one arm drifts/falls (1)']] },
+      { id: 'speech', label: 'Speech', type: 'select', options: [['0','Normal — clear, appropriate (0)'],['1','Abnormal — slurred/wrong words/none (1)']] }
+    ],
+    calc(f) {
+      const s = +f.facial + +f.arm + +f.speech;
+      const result = s > 0 ? `⚠️ Positive Stroke Screen (${s}/3) — Activate Stroke Alert` : 'Negative Cincinnati Screen';
+      return { value: s + '/3', label: result, notes: s > 0 ? '72% sensitivity for acute stroke with ≥1 abnormal finding' : '' };
+    }
+  },
+  {
+    id: 'cstat', name: 'C-STAT (LVO Screen)', desc: 'Cincinnati Stroke Triage Assessment Tool — large-vessel occlusion',
+    fields: [
+      { id: 'gaze', label: 'Conjugate Gaze Deviation', type: 'select', options: [['0','Absent — eyes midline / move both ways (0)'],['2','Present — eyes forced/deviated to one side (2)']] },
+      { id: 'loc', label: 'LOC — Age & Month + Commands', type: 'select', options: [['0','Normal — states age & month AND follows both commands (0)'],['1','Abnormal — any question/command wrong (1)']] },
+      { id: 'arm', label: 'Arm Weakness (hold arm up)', type: 'select', options: [['0','No weakness — arm holds up (0)'],['1','Weakness — arm drifts/falls (1)']] }
+    ],
+    calc(f) {
+      const s = +f.gaze + +f.loc + +f.arm;
+      const positive = s >= 2;
+      const label = positive
+        ? `⚠️ Positive (${s}/4) — suspected Large Vessel Occlusion`
+        : `Negative (${s}/4) — LVO less likely`;
+      const notes = positive
+        ? 'Score ≥2 suggests LVO: consider transport to / early alert of a thrombectomy-capable (comprehensive) stroke center per local protocol. Does not replace a stroke screen (e.g. Cincinnati) — treat time-last-known-well as critical.'
+        : 'Score ≥2 is the positive threshold for LVO. A negative C-STAT does not rule out stroke — use with a stroke screen and clinical judgment.';
+      return { value: s + '/4', label, notes };
+    }
+  },
+  {
+    id: 'shock_index', name: 'Shock Index', desc: 'HR ÷ SBP — early shock detection',
+    fields: [
+      { id: 'hr', label: 'Heart Rate (bpm)', type: 'number', placeholder: '110' },
+      { id: 'sbp', label: 'Systolic BP (mmHg)', type: 'number', placeholder: '90' }
+    ],
+    calc(f) {
+      const si = +f.hr / +f.sbp;
+      let label;
+      if (si < 0.6) label = 'Normal';
+      else if (si < 1.0) label = 'Mild shock / monitor closely';
+      else if (si < 1.4) label = 'Moderate shock — aggressive resuscitation';
+      else label = 'Severe shock — immediate intervention';
+      return { value: si.toFixed(2), label, notes: 'Normal: 0.5-0.7. Values > 1.0 correlate with increased mortality.' };
+    }
+  },
+  {
+    id: 'cows', name: 'COWS (Opioid Withdrawal)', desc: 'Clinical Opiate Withdrawal Scale — withdrawal severity',
+    fields: [
+      { id: 'pulse', label: 'Resting Pulse (after sitting 1 min)', type: 'select', options: [['0','≤ 80 bpm (0)'],['1','81–100 bpm (1)'],['2','101–120 bpm (2)'],['4','> 120 bpm (4)']] },
+      { id: 'sweat', label: 'Sweating (past ½ hr, not from room temp/activity)', type: 'select', options: [['0','No chills or flushing (0)'],['1','Subjective chills or flushing (1)'],['2','Flushed or observable moistness on face (2)'],['3','Beads of sweat on brow or face (3)'],['4','Sweat streaming off face (4)']] },
+      { id: 'restless', label: 'Restlessness (during assessment)', type: 'select', options: [['0','Able to sit still (0)'],['1','Reports difficulty sitting still, but able to (1)'],['3','Frequent shifting / extraneous arm or leg movement (3)'],['5','Unable to sit still more than a few seconds (5)']] },
+      { id: 'pupil', label: 'Pupil Size', type: 'select', options: [['0','Pinned or normal for room light (0)'],['1','Possibly larger than normal (1)'],['2','Moderately dilated (2)'],['5','So dilated only the rim of iris is visible (5)']] },
+      { id: 'aches', label: 'Bone or Joint Aches (new, attributed to withdrawal)', type: 'select', options: [['0','Not present (0)'],['1','Mild diffuse discomfort (1)'],['2','Severe diffuse aching of joints/muscles (2)'],['4','Rubbing joints/muscles, unable to sit still from discomfort (4)']] },
+      { id: 'nose', label: 'Runny Nose or Tearing (not from cold/allergies)', type: 'select', options: [['0','Not present (0)'],['1','Nasal stuffiness or unusually moist eyes (1)'],['2','Nose running or tearing (2)'],['4','Nose constantly running or tears streaming (4)']] },
+      { id: 'gi', label: 'GI Upset (past ½ hr)', type: 'select', options: [['0','No GI symptoms (0)'],['1','Stomach cramps (1)'],['2','Nausea or loose stool (2)'],['3','Vomiting or diarrhea (3)'],['5','Multiple episodes of vomiting or diarrhea (5)']] },
+      { id: 'tremor', label: 'Tremor (hands outstretched)', type: 'select', options: [['0','No tremor (0)'],['1','Tremor can be felt but not observed (1)'],['2','Slight tremor observable (2)'],['4','Gross tremor or muscle twitching (4)']] },
+      { id: 'yawn', label: 'Yawning (during assessment)', type: 'select', options: [['0','No yawning (0)'],['1','Once or twice (1)'],['2','Three or more times (2)'],['4','Several times per minute (4)']] },
+      { id: 'anxiety', label: 'Anxiety or Irritability', type: 'select', options: [['0','None (0)'],['1','Reports increasing irritability or anxiousness (1)'],['2','Obviously irritable or anxious (2)'],['4','So irritable/anxious that participation is difficult (4)']] },
+      { id: 'goose', label: 'Gooseflesh Skin', type: 'select', options: [['0','Skin is smooth (0)'],['3','Piloerection can be felt / hairs standing up on arms (3)'],['5','Prominent piloerection (5)']] }
+    ],
+    calc(f) {
+      const s = ['pulse','sweat','restless','pupil','aches','nose','gi','tremor','yawn','anxiety','goose'].reduce((t, k) => t + +f[k], 0);
+      let label;
+      if (s < 5) label = 'No active withdrawal';
+      else if (s <= 12) label = 'Mild withdrawal';
+      else if (s <= 24) label = 'Moderate withdrawal';
+      else if (s <= 36) label = 'Moderately severe withdrawal';
+      else label = '⚠️ Severe withdrawal';
+      const bup = s >= 8
+        ? '<strong>COWS ≥8: discuss buprenorphine initiation with the patient.</strong> Initial dose 16 mg SL. If COWS is still ≥8 after 10 minutes, give an additional 8 mg SL.<br><br>'
+        : 'A COWS of 8 or more should prompt a discussion about buprenorphine initiation (16 mg SL, then 8 mg SL if still ≥8 after 10 minutes).<br><br>';
+      const notes = bup + 'Ranges: 5–12 mild · 13–24 moderate · 25–36 moderately severe · >36 severe. Withdrawal after naloxone reversal may be precipitated; reassess for re-sedation as naloxone wears off.';
+      return { value: s + '/48', label, notes };
+    }
+  },
+  {
+    id: 'pram', name: 'PRAM (Pediatric Asthma)', desc: 'Pediatric Respiratory Assessment Measure — asthma severity, ages 2–17',
+    fields: [
+      { id: 'supra', label: 'Suprasternal Retractions', type: 'select', options: [['0','Absent (0)'],['2','Present (2)']] },
+      { id: 'scalene', label: 'Scalene Muscle Contraction', type: 'select', options: [['0','Absent (0)'],['2','Present (2)']] },
+      { id: 'air', label: 'Air Entry', type: 'select', options: [['0','Normal (0)'],['1','Decreased at the bases (1)'],['2','Widespread decrease (2)'],['3','Absent / minimal (3)']] },
+      { id: 'wheeze', label: 'Wheezing', type: 'select', options: [['0','Absent (0)'],['1','Expiratory only (1)'],['2','Inspiratory ± expiratory (2)'],['3','Audible without stethoscope, or silent chest with minimal air entry (3)']] },
+      { id: 'spo2', label: 'SpO₂ on Room Air', type: 'select', options: [['0','≥ 95% (0)'],['1','92–94% (1)'],['2','< 92% (2)']] }
+    ],
+    calc(f) {
+      const s = +f.supra + +f.scalene + +f.air + +f.wheeze + +f.spo2;
+      let label, notes;
+      if (s <= 3) {
+        label = 'Mild';
+        notes = '<strong>Mild (0–3):</strong> 1 albuterol nebulizer + corticosteroids. Reassess PRAM after treatment.';
+      } else if (s <= 7) {
+        label = 'Moderate';
+        notes = '<strong>Moderate (4–7):</strong> 3 back-to-back albuterol/ipratropium nebulizers + corticosteroids. Reassess PRAM after treatment.';
+      } else {
+        label = '⚠️ Severe';
+        notes = '<strong>Severe (8–12):</strong> 3 back-to-back albuterol/ipratropium nebulizers + corticosteroids. Establish an IV with a normal saline bolus, followed by maintenance fluids.<br><br><strong>Impending respiratory failure:</strong> all severe treatments above, plus consider epinephrine 0.01 mg/kg IM (max 0.3 mg).';
+      }
+      return { value: s + '/12', label, notes };
+    }
+  },
+  {
+    id: 'broset', name: 'Brøset Violence Checklist', desc: 'Short-term (24 h) risk of violent behavior',
+    fields: [
+      { id: 'confused', label: 'Confused (disoriented to time, place, or person)', type: 'select', options: [['0','Absent (0)'],['1','Present (1)']] },
+      { id: 'irritable', label: 'Irritable (easily annoyed, unable to tolerate others)', type: 'select', options: [['0','Absent (0)'],['1','Present (1)']] },
+      { id: 'boisterous', label: 'Boisterous (overtly loud or noisy, slams doors, shouts)', type: 'select', options: [['0','Absent (0)'],['1','Present (1)']] },
+      { id: 'verbal', label: 'Verbal Threats (outbursts intended to intimidate)', type: 'select', options: [['0','Absent (0)'],['1','Present (1)']] },
+      { id: 'physical', label: 'Physical Threats (raised fists, threatening posture)', type: 'select', options: [['0','Absent (0)'],['1','Present (1)']] },
+      { id: 'objects', label: 'Attacking Objects (throwing, kicking, smashing)', type: 'select', options: [['0','Absent (0)'],['1','Present (1)']] }
+    ],
+    calc(f) {
+      const s = +f.confused + +f.irritable + +f.boisterous + +f.verbal + +f.physical + +f.objects;
+      let label, notes;
+      if (s === 0) {
+        label = 'Low risk of violence';
+        notes = 'Score 0: risk is small. Continue to reassess — behavior can change quickly.';
+      } else if (s <= 2) {
+        label = 'Moderate risk — take preventive measures';
+        notes = 'Score 1–2: verbal de-escalation, reduce stimulation, maintain a clear exit, position crew safely, and remove potential weapons.';
+      } else {
+        label = '⚠️ Very high risk — take preventive measures & plan';
+        notes = 'Score >2: ensure scene safety, request law enforcement / additional resources, plan for physical restraint and/or chemical sedation per protocol. Score behaviors relative to the patient’s baseline when known.';
+      }
+      return { value: s + '/6', label, notes };
+    }
+  },
+  {
+    id: 'rass', name: 'RASS (Agitation / Sedation)', desc: 'Richmond Agitation-Sedation Scale — agitation & sedation level',
+    fields: [
+      { id: 'level', label: 'Observed Level', type: 'select', options: [
+        ['4','+4 Combative — overtly combative, violent, immediate danger to staff'],
+        ['3','+3 Very agitated — pulls/removes tubes or catheters; aggressive'],
+        ['2','+2 Agitated — frequent non-purposeful movement, fights equipment'],
+        ['1','+1 Restless — anxious but movements not aggressive or vigorous'],
+        ['0','0 Alert and calm'],
+        ['-1','−1 Drowsy — not fully alert, sustained eye opening to voice (>10 s)'],
+        ['-2','−2 Light sedation — briefly awakens to voice, eye contact <10 s'],
+        ['-3','−3 Moderate sedation — movement or eye opening to voice, no eye contact'],
+        ['-4','−4 Deep sedation — no response to voice; movement/eye opening to physical stimulation'],
+        ['-5','−5 Unarousable — no response to voice or physical stimulation']
+      ] }
+    ],
+    calc(f) {
+      const s = +f.level;
+      const shown = s > 0 ? '+' + s : s < 0 ? '−' + Math.abs(s) : '0';
+      const names = { 4:'Combative', 3:'Very agitated', 2:'Agitated', 1:'Restless', 0:'Alert and calm', '-1':'Drowsy', '-2':'Light sedation', '-3':'Moderate sedation', '-4':'Deep sedation', '-5':'Unarousable' };
+      let label = names[s], notes = '';
+      if (s === 4) {
+        label = '⚠️ ' + label;
+        notes = '<strong>Consider ketamine 4 mg/kg IM (ideal body weight) OR midazolam 10 mg IM.</strong> Ensure scene safety and adequate personnel before approaching.';
+      } else if (s === 3) {
+        label = '⚠️ ' + label;
+        notes = '<strong>Consider midazolam 10 mg IM.</strong>';
+      } else if (s === 2) {
+        notes = '<strong>Consider midazolam 5 mg IM.</strong>';
+      } else if (s >= -4 && s <= -2) {
+        label += ' — adequately sedated';
+        notes = 'Patient is adequately sedated (target −2 to −4). Continue monitoring and reassess RASS.';
+      } else if (s === -5) {
+        label = '⚠️ ' + label + ' — over-sedated';
+        notes = '<strong>Patient is over-sedated.</strong> Support airway and ventilation; monitor SpO₂ and ETCO₂ closely.';
+      }
+      return { value: shown, label, notes };
+    }
+  }
+];
+
+function renderCalcs() {
+  document.getElementById('calc-grid').innerHTML = CALCULATORS.map(c => `
+    <div class="calc-card" onclick="openCalc('${c.id}')">
+      <h3>${c.name}</h3>
+      <p>${c.desc}</p>
+    </div>
+  `).join('');
+}
+
+function openCalc(id) {
+  currentCalc = CALCULATORS.find(c => c.id === id);
+  if (!currentCalc) return;
+  document.getElementById('calc-title').textContent = currentCalc.name;
+  document.getElementById('calc-result').style.display = 'none';
+  document.getElementById('calc-fields').innerHTML = currentCalc.fields.map(f => `
+    <div class="form-group">
+      <label>${f.label}</label>
+      ${f.type === 'select'
+        ? `<select class="input-field" id="cf_${f.id}">${f.options.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`
+        : `<input type="number" class="input-field" id="cf_${f.id}" placeholder="${f.placeholder || ''}">`}
+    </div>
+  `).join('');
+  document.getElementById('calc-modal').classList.add('open');
+}
+
+function runCalc() {
+  if (!currentCalc) return;
+  const fieldVals = {};
+  currentCalc.fields.forEach(f => {
+    fieldVals[f.id] = document.getElementById('cf_' + f.id).value;
+  });
+  const result = currentCalc.calc(fieldVals);
+  const el = document.getElementById('calc-result');
+  el.style.display = 'block';
+  el.innerHTML = `
+    <div class="result-value">${result.value}</div>
+    <div class="result-label">${result.label}</div>
+    ${result.notes ? `<div style="margin-top:8px;font-size:0.8rem;color:var(--text3);">${result.notes}</div>` : ''}
+  `;
+}
+
+function closeCalc() {
+  document.getElementById('calc-modal').classList.remove('open');
+  currentCalc = null;
+}
+
+// ══════════════════════════════════════════════════
+// ADMIN
+// ══════════════════════════════════════════════════
+function openAdminLogin() {
+  document.getElementById('admin-password-input').value = '';
+  document.getElementById('login-error').style.display = 'none';
+  document.getElementById('login-modal').classList.add('open');
+}
+
+function closeAdminLogin() {
+  document.getElementById('login-modal').classList.remove('open');
+}
+
+async function checkAdminLogin() {
+  const pw = document.getElementById('admin-password-input').value;
+  document.getElementById('login-error').style.display = 'none';
+
+  if (serverMode) {
+    try {
+      const r = await apiPost('/auth', { password: pw });
+      adminToken = r.token;
+      closeAdminLogin();
+      showPage('admin');
+    } catch(e) {
+      document.getElementById('login-error').style.display = 'block';
+    }
+  } else {
+    // Standalone mode — compare against local password
+    if (!state.adminPassword && pw.length >= 8) { state.adminPassword = pw; saveLocalState(); }
+    if (state.adminPassword && pw === state.adminPassword) {
+      adminToken = 'local';
+      closeAdminLogin();
+      showPage('admin');
+    } else {
+      document.getElementById('login-error').style.display = 'block';
+    }
+  }
+}
+
+function renderAdminPage() {
+  // Sets
+  const setList = document.getElementById('set-list');
+  setList.innerHTML = state.sets.map(s => `
+    <div class="level-item">
+      <div class="level-name">${esc(s.name)}</div>
+      ${s.url ? `<span style="font-size:0.78rem;color:var(--text3);">${esc(s.url)}</span>` : ''}
+      <button class="tag-remove" onclick="removeSet('${esc(s.id)}')">✕</button>
+    </div>
+  `).join('');
+
+  // Tags
+  document.getElementById('admin-tag-list').innerHTML = state.tags.map(t => `
+    <div class="tag-item">
+      <span class="color-dot" style="background:${t.color};"></span>
+      ${esc(t.name)}
+      <button class="tag-remove" onclick="removeTag('${esc(t.id)}')">✕</button>
+    </div>
+  `).join('');
+
+  // Levels
+  document.getElementById('admin-levels-list').innerHTML = state.levels.map(l => `
+    <div class="level-item">
+      <span class="level-color-box" style="background:${l.color};" title="Color"></span>
+      <span class="level-name">${esc(l.name)}</span>
+      <button class="tag-remove" onclick="removeLevel('${esc(l.id)}')">✕</button>
+    </div>
+  `).join('');
+
+  // Protocol list
+  const pl = document.getElementById('admin-protocol-list');
+  pl.innerHTML = state.protocols.map(p => `
+    <div class="admin-protocol-item" onclick="openProtocolEditor('${esc(p.id)}')">
+      <span style="flex:1;">${esc(p.title)}</span>
+      <span style="font-size:0.75rem;color:var(--text3);">${esc(state.sets.find(s=>s.id===p.setId)?.name || '')}</span>
+    </div>
+  `).join('');
+
+  // Update set selector in editor
+  const editSetSel = document.getElementById('edit-prot-set');
+  editSetSel.innerHTML = state.sets.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+
+  // Level selector
+  const editLvl = document.getElementById('edit-prot-level');
+  editLvl.innerHTML = state.levels.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
+}
+
+async function addProtocolSet() {
+  const name = document.getElementById('new-set-name').value.trim();
+  const url  = document.getElementById('new-set-url').value.trim();
+  if (!name) return;
+  const s = { id: 'set_' + Date.now(), name, url };
+  if (serverMode) {
+    try { await apiPost('/sets', s); } catch(e) { toast('Error: ' + e.message); return; }
+    const sets = await apiGet('/sets');
+    state.sets = sets;
+  } else {
+    state.sets.push(s);
+    saveLocalState();
+  }
+  document.getElementById('new-set-name').value = '';
+  document.getElementById('new-set-url').value  = '';
+  renderSetSelector();
+  renderAdminPage();
+  toast('Protocol set added');
+}
+
+async function removeSet(id) {
+  if (state.sets.length <= 1) { toast('Cannot remove last set'); return; }
+  if (serverMode) {
+    try { await apiDelete('/sets/' + id); } catch(e) { toast('Error: ' + e.message); return; }
+    const sets = await apiGet('/sets');
+    state.sets = sets;
+  } else {
+    state.sets = state.sets.filter(s => s.id !== id);
+    saveLocalState();
+  }
+  if (state.activeSet === id) state.activeSet = state.sets[0].id;
+  renderSetSelector();
+  renderAdminPage();
+}
+
+async function addTag() {
+  const name  = document.getElementById('new-tag-name').value.trim();
+  const color = document.getElementById('new-tag-color').value;
+  if (!name) return;
+  const id = name.toLowerCase().replace(/\s+/g, '_');
+  const t  = { id, name, color };
+  if (serverMode) {
+    try { await apiPost('/tags', t); } catch(e) { toast('Error: ' + e.message); return; }
+    state.tags = await apiGet('/tags');
+  } else {
+    state.tags.push(t);
+    saveLocalState();
+  }
+  document.getElementById('new-tag-name').value = '';
+  renderTagNav();
+  renderAdminPage();
+  toast('Tag added');
+}
+
+async function removeTag(id) {
+  if (serverMode) {
+    try { await apiDelete('/tags/' + id); } catch(e) { toast('Error: ' + e.message); return; }
+    state.tags = await apiGet('/tags');
+  } else {
+    state.tags = state.tags.filter(t => t.id !== id);
+    saveLocalState();
+  }
+  renderTagNav();
+  renderAdminPage();
+}
+
+async function addLevel() {
+  const name  = document.getElementById('new-level-name').value.trim();
+  const color = document.getElementById('new-level-color').value;
+  if (!name) return;
+  const id = name.toLowerCase().replace(/\s+/g, '_');
+  const l  = { id, name, color };
+  if (serverMode) {
+    try { await apiPost('/levels', l); } catch(e) { toast('Error: ' + e.message); return; }
+    state.levels = await apiGet('/levels');
+  } else {
+    state.levels.push(l);
+    saveLocalState();
+  }
+  document.getElementById('new-level-name').value = '';
+  renderLevelNav();
+  renderAdminPage();
+  toast('Skill level added');
+}
+
+async function removeLevel(id) {
+  if (serverMode) {
+    try { await apiDelete('/levels/' + id); } catch(e) { toast('Error: ' + e.message); return; }
+    state.levels = await apiGet('/levels');
+  } else {
+    state.levels = state.levels.filter(l => l.id !== id);
+    saveLocalState();
+  }
+  renderLevelNav();
+  renderAdminPage();
+}
+
+async function changePassword() {
+  const pw = document.getElementById('new-password').value;
+  if (!pw) return;
+  if (serverMode) {
+    try { await apiPut('/settings', { newPassword: pw }); }
+    catch(e) { toast('Error: ' + e.message); return; }
+  } else {
+    state.adminPassword = pw;
+    saveLocalState();
+  }
+  document.getElementById('new-password').value = '';
+  toast('Password updated ✓');
+}
+
+// ══════════════════════════════════════════════════
+// PROTOCOL EDITOR
+// ══════════════════════════════════════════════════
+function openProtocolEditor(id) {
+  editingProtocolId = id;
+  const modal = document.getElementById('editor-modal');
+  const editSetSel = document.getElementById('edit-prot-set');
+  editSetSel.innerHTML = state.sets.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  const editLvl = document.getElementById('edit-prot-level');
+  editLvl.innerHTML = state.levels.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
+
+  if (id) {
+    const p = state.protocols.find(pr => pr.id === id);
+    if (p) {
+      document.getElementById('editor-title').textContent = 'Edit Protocol';
+      document.getElementById('edit-prot-title').value = p.title;
+      editSetSel.value = p.setId;
+      document.getElementById('edit-prot-tags').value = (p.tags || []).join(', ');
+      editLvl.value = p.level;
+      document.getElementById('edit-prot-revised').value = p.revised || '';
+      document.getElementById('edit-prot-content').value = p.content || '';
+    }
+  } else {
+    document.getElementById('editor-title').textContent = 'New Protocol';
+    document.getElementById('edit-prot-title').value = '';
+    document.getElementById('edit-prot-tags').value = '';
+    document.getElementById('edit-prot-revised').value = new Date().toISOString().split('T')[0];
+    document.getElementById('edit-prot-content').value = '';
+    editSetSel.value = state.activeSet || (state.sets[0]?.id);
+  }
+  switchEditorTab('write');
+  modal.classList.add('open');
+}
+
+function switchEditorTab(tab) {
+  document.querySelectorAll('#editor-modal .tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0 && tab === 'write') || (i === 1 && tab === 'preview'));
+  });
+  const ta = document.getElementById('edit-prot-content');
+  const prev = document.getElementById('editor-preview');
+  if (tab === 'write') { ta.style.display = ''; prev.style.display = 'none'; }
+  else {
+    ta.style.display = 'none'; prev.style.display = '';
+    prev.innerHTML = renderProtocolContent(ta.value || '');
+    prev.querySelectorAll('a[data-protocol]').forEach(a => {
+      a.addEventListener('click', e => { e.preventDefault(); });
+    });
+  }
+}
+
+async function saveProtocol() {
+  const title   = document.getElementById('edit-prot-title').value.trim();
+  if (!title) { toast('Title is required'); return; }
+  const setId   = document.getElementById('edit-prot-set').value;
+  const tags    = document.getElementById('edit-prot-tags').value.split(',').map(t => t.trim()).filter(Boolean);
+  const level   = document.getElementById('edit-prot-level').value;
+  const revised = document.getElementById('edit-prot-revised').value;
+  const content = document.getElementById('edit-prot-content').value;
+  const proto   = { title, setId, tags, level, revised, content };
+
+  if (serverMode) {
+    try {
+      if (editingProtocolId) {
+        const updated = await apiPut('/protocols/' + editingProtocolId, proto);
+        const idx = state.protocols.findIndex(p => p.id === editingProtocolId);
+        if (idx >= 0) state.protocols[idx] = updated; else state.protocols.push(updated);
+      } else {
+        const created = await apiPost('/protocols', proto);
+        state.protocols.push(created);
+      }
+    } catch(e) { toast('Save failed: ' + e.message); return; }
+  } else {
+    if (editingProtocolId) {
+      const idx = state.protocols.findIndex(p => p.id === editingProtocolId);
+      if (idx >= 0) state.protocols[idx] = { ...state.protocols[idx], ...proto };
+    } else {
+      state.protocols.push({ id: 'p_' + Date.now(), ...proto });
+    }
+    saveLocalState();
+  }
+  closeEditor();
+  renderHome();
+  renderTagNav();
+  renderAdminPage();
+  toast('Protocol saved ✓');
+}
+
+async function deleteProtocol() {
+  if (!editingProtocolId) return;
+  if (!confirm('Delete this protocol? This cannot be undone.')) return;
+  if (serverMode) {
+    try { await apiDelete('/protocols/' + editingProtocolId); }
+    catch(e) { toast('Delete failed: ' + e.message); return; }
+    state.protocols = state.protocols.filter(p => p.id !== editingProtocolId);
+  } else {
+    state.protocols = state.protocols.filter(p => p.id !== editingProtocolId);
+    saveLocalState();
+  }
+  state.bookmarks = state.bookmarks.filter(id => id !== editingProtocolId);
+  saveState();
+  closeEditor();
+  renderHome();
+  renderTagNav();
+  renderAdminPage();
+  toast('Protocol deleted');
+}
+
+function closeEditor() {
+  document.getElementById('editor-modal').classList.remove('open');
+  editingProtocolId = null;
+}
+
+// ══════════════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════════════
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ══════════════════════════════════════════════════
+// SERVICE WORKER (offline support)
+// ══════════════════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    // Real same-origin service worker (a blob: worker can't control the page
+    // and is blocked by the CSP). Caches the app shell + protocols for offline.
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
+// ══════════════════════════════════════════════════
+// CLOSE MODALS ON BACKDROP CLICK
+// ══════════════════════════════════════════════════
+document.querySelectorAll('.calc-modal').forEach(m => {
+  m.addEventListener('click', e => {
+    if (e.target === m) {
+      if (m.id === 'calc-modal') closeCalc();
+      else if (m.id === 'editor-modal') closeEditor();
+      else if (m.id === 'login-modal') closeAdminLogin();
+    }
+  });
+});
+
+// ══════════════════════════════════════════════════
+// KEYBOARD SHORTCUT
+// ══════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+    e.preventDefault();
+    // Focus whichever search bar is visible
+    const mob = document.getElementById('search-bar-mobile');
+    const desk = document.getElementById('search-bar');
+    if (mob && mob.offsetParent !== null) mob.focus();
+    else if (desk) desk.focus();
+  }
+  if (e.key === 'Escape') {
+    closeCalc(); closeEditor(); closeAdminLogin();
+    document.getElementById('sidebar').classList.remove('open');
+  }
+});
+
+// ══════════════════════════════════════════════════
+// BOOT
+// ══════════════════════════════════════════════════
+init();
+</script>
+</body>
+</html>

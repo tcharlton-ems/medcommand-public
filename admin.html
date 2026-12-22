@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MedCommand — Admin Editor</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHBhdGggZD0iTTMyIDMgTDU3IDEyIFYzMiBDNTcgNDcgNDYgNTcgMzIgNjEgQzE4IDU3IDcgNDcgNyAzMiBWMTIgWiIgZmlsbD0iIzBhMjU0MCIvPjxwYXRoIGQ9Ik0xMCAzNCBIMjMgTDI3IDI1IEwzMSA0NCBMMzUgMzQgSDU0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMTFkMmEiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4K">
+<!-- Home Screen icon and name (no manifest here: it would open the viewer instead of /admin) -->
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="MedCommand Admin">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="/vendor/marked.min.js"></script>
+<script src="/vendor/purify.min.js"></script>
+<script src="/vendor/jszip.min.js"></script>
+<style>
+:root {
+  --bg:      #0a0e1a;
+  --bg2:     #111827;
+  --bg3:     #1a2235;
+  --bg4:     #212d42;
+  --border:  #2a3a55;
+  --text:    #e8edf5;
+  --text2:   #9aafc8;
+  --text3:   #5a7090;
+  --accent:  #2979ff;
+  --green:   #00c853;
+  --red:     #f44336;
+  --orange:  #ff9800;
+  --yellow:  #ffc107;
+  --card:    #131c2e;
+  --radius:  8px;
+  --shadow:  0 4px 24px rgba(0,0,0,.5);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+/* ── Topbar ── */
+#topbar {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  padding: 0 20px; height: 54px; position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 2px 12px rgba(0,0,0,.4);
+}
+.logo { font-weight: 800; font-size: 1.1rem; letter-spacing: .3px; display: flex; align-items: center; gap: 6px; }
+.logo .logo-mark { width: 28px; height: 28px; flex-shrink: 0; overflow: visible; }
+.logo .shield { stroke: #dce6f5; stroke-width: 3; stroke-linejoin: round; }  /* stands out on the dark bar */
+.logo span  { color: #2979ff; }
+.topbar-sep { width: 1px; height: 28px; background: var(--border); }
+#topbar h2  { font-size: .95rem; color: var(--text2); font-weight: 600; }
+.spacer { flex: 1; }
+.btn { padding: 6px 18px; border-radius: 6px; border: none; cursor: pointer; font-size: .85rem; font-weight: 600; transition: opacity .15s; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-danger  { background: rgba(244,67,54,.15); color: var(--red); border: 1px solid rgba(244,67,54,.3); }
+.btn-ghost   { background: var(--bg3); color: var(--text2); border: 1px solid var(--border); }
+.btn:hover   { opacity: .85; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+#save-status { font-size: .8rem; padding: 4px 12px; border-radius: 12px; }
+.status-saved   { background: rgba(0,200,83,.12); color: var(--green);  border: 1px solid rgba(0,200,83,.3); }
+.status-saving  { background: rgba(255,152,0,.12); color: var(--orange); border: 1px solid rgba(255,152,0,.3); }
+.status-error   { background: rgba(244,67,54,.12); color: var(--red);    border: 1px solid rgba(244,67,54,.3); }
+.status-unsaved { background: rgba(255,193,7,.12); color: var(--yellow); border: 1px solid rgba(255,193,7,.3); }
+
+/* ── Layout ── */
+#shell { display: flex; height: calc(100vh - 54px); }
+
+/* ── Sidebar: protocol list ── */
+#sidebar {
+  width: 280px; min-width: 280px; background: var(--bg2);
+  border-right: 1px solid var(--border); display: flex; flex-direction: column;
+  overflow: hidden;
+}
+#sidebar-header { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+#sidebar-header h3 { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--text3); margin-bottom: 8px; }
+#search-protocols {
+  width: 100%; background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text); padding: 6px 10px; border-radius: 6px; font-size: .85rem; outline: none;
+}
+#search-protocols:focus { border-color: var(--accent); }
+#search-protocols::placeholder { color: var(--text3); }
+#new-btn { width: 100%; margin-top: 8px; }
+
+#protocol-list { flex: 1; overflow-y: auto; padding: 6px 0; }
+.proto-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 14px; cursor: pointer; border-left: 3px solid transparent;
+  transition: background .12s, border-color .12s; position: relative;
+}
+.proto-item:hover { background: var(--bg3); }
+.proto-item.active { background: var(--bg3); border-left-color: var(--accent); }
+.proto-item .pi-title { flex: 1; font-size: .87rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.proto-item .pi-badge {
+  font-size: .65rem; font-weight: 700; padding: 1px 6px; border-radius: 3px;
+  text-transform: uppercase; flex-shrink: 0;
+}
+.proto-item .pi-set { font-size: .7rem; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 80px; }
+.proto-item .pi-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.no-protos { padding: 30px 16px; text-align: center; color: var(--text3); font-size: .85rem; }
+
+/* ── Set filter tabs ── */
+#set-tabs { display: flex; gap: 4px; padding: 8px 14px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.set-tab {
+  padding: 3px 10px; border-radius: 10px; font-size: .75rem; font-weight: 600; cursor: pointer;
+  background: var(--bg3); border: 1px solid var(--border); color: var(--text2);
+}
+.set-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ── Main editor area ── */
+#editor-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+
+/* ── Empty state ── */
+#empty-state {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: var(--text3); gap: 12px;
+}
+#empty-state .es-icon { font-size: 3rem; }
+#empty-state p { font-size: .95rem; }
+
+/* ── Editor toolbar ── */
+#editor-toolbar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 16px; border-bottom: 1px solid var(--border);
+  background: var(--bg2); flex-shrink: 0;
+}
+.field-group { display: flex; flex-direction: column; gap: 3px; }
+.field-group label { font-size: .7rem; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; }
+.field-input {
+  background: var(--bg3); border: 1px solid var(--border); color: var(--text);
+  padding: 5px 9px; border-radius: 5px; font-size: .83rem; outline: none;
+}
+.field-input:focus { border-color: var(--accent); }
+.field-input.wide { min-width: 200px; }
+.toolbar-sep { width: 1px; height: 32px; background: var(--border); margin: 0 4px; }
+
+/* ── Split pane ── */
+#split { flex: 1; display: flex; overflow: hidden; }
+#write-pane, #preview-pane {
+  flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0;
+}
+#write-pane { border-right: 1px solid var(--border); }
+.pane-header {
+  padding: 6px 14px; background: var(--bg3); border-bottom: 1px solid var(--border);
+  font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--text3);
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+}
+.pane-header .ph-actions { margin-left: auto; display: flex; gap: 6px; }
+.ph-btn {
+  background: none; border: none; color: var(--text3); cursor: pointer;
+  font-size: .78rem; padding: 2px 8px; border-radius: 4px; font-weight: 600;
+}
+.ph-btn:hover { background: var(--bg4); color: var(--text); }
+
+#protocol-editor {
+  flex: 1; background: var(--bg); border: none; color: var(--text);
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace; font-size: .88rem;
+  line-height: 1.65; padding: 16px; resize: none; outline: none;
+  tab-size: 2;
+}
+#protocol-editor::placeholder { color: var(--text3); }
+
+#preview-content {
+  flex: 1; overflow-y: auto; padding: 20px 24px;
+  background: var(--card);
+}
+
+/* ── Markdown preview styles ── */
+.preview-body { max-width: 760px; }
+.preview-body h1 { font-size: 1.35rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin: 1em 0 .5em; }
+.preview-body h2 { font-size: 1.1rem; color: var(--accent); margin: 1em 0 .4em; }
+.preview-body h3 { font-size: .97rem; color: var(--text2); margin: .9em 0 .3em; }
+.preview-body p  { line-height: 1.7; margin-bottom: .7em; color: var(--text); }
+.preview-body ul, .preview-body ol { padding-left: 1.5em; margin-bottom: .7em; }
+.preview-body li { line-height: 1.7; margin-bottom: 3px; }
+.preview-body table { width: 100%; border-collapse: collapse; margin-bottom: 1em; font-size: .88rem; }
+.preview-body th { background: var(--bg3); padding: 7px 11px; text-align: left; border: 1px solid var(--border); }
+.preview-body td { padding: 7px 11px; border: 1px solid var(--border); }
+.preview-body code { background: var(--bg3); padding: 1px 5px; border-radius: 3px; font-size: .84rem; }
+.preview-body blockquote { border-left: 3px solid var(--accent); padding-left: 14px; color: var(--text2); margin-bottom: .7em; }
+.preview-body a[href], .preview-body a[href]:visited, .imp-preview a[href], .imp-preview a[href]:visited { color: #8ab8ff; text-decoration: underline; text-underline-offset: 2px; }
+.preview-body hr { border: none; border-top: 1px solid var(--border); margin: 1.2em 0; }
+
+/* Skill-level sections in preview */
+.skill-section { border-left: 5px solid #888; border-radius: 0 8px 8px 0; margin: 12px 0; overflow: hidden; }
+.skill-section-header { padding: 6px 12px; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #fff; display: flex; align-items: center; gap: 6px; }
+.skill-section-body { padding: 10px 14px 4px; background: var(--card); }
+.skill-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; padding: 8px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; font-size: .76rem; }
+.skill-legend-item { display: flex; align-items: center; gap: 5px; font-weight: 700; }
+.skill-legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+/* ── Syntax hints toolbar ── */
+#syntax-bar {
+  display: flex; gap: 4px; padding: 5px 10px; background: var(--bg2);
+  border-bottom: 1px solid var(--border); flex-wrap: wrap; flex-shrink: 0;
+}
+.syn-btn {
+  background: var(--bg3); border: 1px solid var(--border); color: var(--text2);
+  padding: 3px 9px; border-radius: 4px; font-size: .75rem; cursor: pointer; font-family: 'Consolas', monospace;
+  transition: background .12s, color .12s;
+}
+.syn-btn:hover { background: var(--bg4); color: var(--text); }
+.syn-btn.fence-btn { color: var(--accent); border-color: rgba(41,121,255,.3); background: rgba(41,121,255,.06); }
+
+/* ── Meta bar ── */
+#meta-bar {
+  display: flex; gap: 20px; align-items: center; flex-wrap: wrap;
+  padding: 6px 16px; background: var(--bg2); border-top: 1px solid var(--border);
+  font-size: .77rem; color: var(--text3); flex-shrink: 0;
+}
+#meta-bar span b { color: var(--text2); }
+#char-count.warn, #m-size.warn { color: var(--orange); }
+.preview-body img { max-width: 100%; height: auto; display: block; margin: 10px 0; border-radius: 6px; background: #fff; }
+
+/* ── Settings panel ── */
+#settings-panel {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 500;
+  align-items: center; justify-content: center; padding: 20px;
+}
+#settings-panel.open { display: flex; }
+.settings-box {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 28px; max-width: 520px; width: 100%; max-height: 88vh; overflow-y: auto; box-shadow: var(--shadow);
+}
+.settings-box h2 { font-size: 1.1rem; margin-bottom: 18px; }
+.settings-section { margin-bottom: 22px; }
+.settings-section h3 { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--text3); margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 5px; }
+.s-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.s-input {
+  flex: 1; min-width: 120px; background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text); padding: 6px 10px; border-radius: 5px; font-size: .85rem; outline: none;
+}
+.s-input:focus { border-color: var(--accent); }
+.tag-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 5px;
+  padding: 3px 9px; font-size: .82rem; margin: 2px;
+}
+.tag-chip .chip-dot { width: 9px; height: 9px; border-radius: 50%; }
+.chip-del { background: none; border: none; color: var(--text3); cursor: pointer; font-size: .95rem; padding: 0 1px; }
+.chip-del:hover { color: var(--red); }
+
+/* ── Category tag picker (editor toolbar) ── */
+.tag-picker { position: relative; }
+.tag-picker-btn {
+  display: flex; align-items: center; gap: 6px; cursor: pointer;
+  min-width: 170px; max-width: 260px; text-align: left;
+}
+.tag-picker-btn .tp-summary { flex: 1; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; overflow: hidden; }
+.tag-picker-btn .tp-placeholder { color: var(--text3); }
+.tag-picker-btn .tp-caret { color: var(--text3); font-size: .7rem; flex-shrink: 0; }
+.tp-mini-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.tp-mini-chip {
+  display: inline-flex; align-items: center; gap: 3px;
+  background: var(--bg4); border-radius: 3px; padding: 1px 5px; font-size: .74rem; line-height: 1.4;
+}
+.tag-picker-menu {
+  display: none; position: absolute; top: calc(100% + 4px); left: 0; z-index: 50;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 6px;
+  box-shadow: var(--shadow); padding: 6px; min-width: 220px; max-height: 260px; overflow-y: auto;
+}
+.tag-picker-menu.open { display: block; }
+.tag-picker-menu .tp-empty { color: var(--text3); font-size: .82rem; padding: 6px 8px; }
+.tp-option {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px;
+  cursor: pointer; font-size: .85rem; user-select: none;
+}
+.tp-option:hover { background: var(--bg3); }
+.tp-option .tp-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.tp-check {
+  width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--border);
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  font-size: .7rem; line-height: 1; color: #fff;
+}
+.tp-check.checked { background: var(--accent); border-color: var(--accent); }
+
+/* ── Login modal ── */
+#login-modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,.8);
+  display: flex; align-items: center; justify-content: center; z-index: 900;
+}
+.login-box {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 32px; max-width: 340px; width: 100%; box-shadow: var(--shadow);
+}
+.login-box h2 { font-size: 1.15rem; margin-bottom: 6px; }
+.login-box p  { font-size: .85rem; color: var(--text2); margin-bottom: 20px; }
+.login-box input {
+  width: 100%; background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text); padding: 8px 12px; border-radius: 6px; font-size: .9rem; outline: none; margin-bottom: 12px;
+}
+.login-box input:focus { border-color: var(--accent); }
+#login-err { color: var(--red); font-size: .82rem; margin-top: 6px; display: none; }
+
+/* ── Toast ── */
+#toast {
+  position: fixed; bottom: 20px; right: 20px; z-index: 1000;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 7px;
+  padding: 10px 18px; font-size: .85rem; box-shadow: var(--shadow);
+  opacity: 0; transform: translateY(20px); transition: all .25s; pointer-events: none;
+}
+#toast.show { opacity: 1; transform: translateY(0); }
+#toast.success { border-color: rgba(0,200,83,.4); color: var(--green); }
+#toast.error   { border-color: rgba(244,67,54,.4); color: var(--red); }
+
+/* ── Import modal ── */
+#import-modal {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 600;
+  align-items: center; justify-content: center; padding: 20px;
+}
+#import-modal.open { display: flex; }
+.import-box {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 28px; max-width: 580px; width: 100%; box-shadow: var(--shadow);
+}
+.import-box h2 { font-size: 1.05rem; margin-bottom: 12px; }
+.import-box p  { font-size: .84rem; color: var(--text2); margin-bottom: 12px; }
+textarea.import-ta {
+  width: 100%; min-height: 160px; background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text); padding: 10px; border-radius: 6px; font-family: 'Consolas', monospace;
+  font-size: .82rem; outline: none; resize: vertical;
+}
+textarea.import-ta:focus { border-color: var(--accent); }
+.import-box.reviewing { max-width: 1200px; height: calc(100vh - 40px); display: flex; flex-direction: column; }
+.import-box.reviewing #import-step-review { display: flex !important; flex-direction: column; flex: 1; min-height: 0; }
+.import-advanced summary { cursor: pointer; font-size: .84rem; color: var(--text2); }
+.imp-controls { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
+.imp-controls label { display: flex; flex-direction: column; gap: 4px; font-size: .75rem; color: var(--text3); }
+.imp-controls select, .imp-controls input, .imp-list input[type=text], .imp-list select {
+  background: var(--bg3); border: 1px solid var(--border); color: var(--text); border-radius: 6px;
+  padding: 6px 8px; font-size: .82rem; outline: none;
+}
+.imp-controls select:focus, .imp-controls input:focus, .imp-list input[type=text]:focus { border-color: var(--accent); }
+.imp-summary { font-size: .8rem; color: var(--text2); margin-bottom: 8px; }
+.imp-warn { font-size: .78rem; color: #ffb74d; margin: 2px 0; }
+.imp-err  { font-size: .78rem; color: var(--red); margin: 2px 0; }
+.imp-body { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 12px; flex: 1; min-height: 0; }
+.imp-list-wrap { overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+.imp-list { width: 100%; border-collapse: collapse; font-size: .8rem; table-layout: fixed; }
+.imp-list th:nth-child(1) { width: 30px; }
+.imp-list th:nth-child(3) { width: 74px; }
+.imp-list th:nth-child(4) { width: 150px; }
+.imp-list select { width: 100%; }
+.imp-list th { position: sticky; top: 0; background: var(--bg3); text-align: left; padding: 6px 8px; font-weight: 600; color: var(--text2); z-index: 1; }
+.imp-list td { padding: 6px 8px; border-top: 1px solid var(--border); vertical-align: top; }
+.imp-list tr.sel td { background: rgba(41,121,255,.10); }
+.imp-list tr.off td { opacity: .5; }
+.imp-list tr { cursor: pointer; }
+.imp-list .imp-title { width: 100%; box-sizing: border-box; }
+.imp-list .imp-meta { font-size: .72rem; color: var(--text3); margin-top: 3px; }
+.imp-scope { display: inline-block; font-size: .66rem; font-weight: 700; padding: 1px 5px; border-radius: 3px; margin: 0 3px 3px 0; }
+.imp-preview { overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; background: var(--bg); }
+.imp-preview-empty { color: var(--text3); font-size: .85rem; }
+.imp-preview img { max-width: 100%; height: auto; }
+@media (max-width: 800px) {
+  .imp-body { grid-template-columns: 1fr; grid-template-rows: minmax(200px, 1fr) minmax(200px, 1fr); }
+}
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN MODAL -->
+<div id="login-modal">
+  <div class="login-box">
+    <h2>🔐 MedCommand Admin</h2>
+    <p>Enter your admin password to access the protocol editor.</p>
+    <input type="password" id="pw-input" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn btn-primary" style="width:100%" onclick="doLogin()">Sign In</button>
+    <div id="login-err">Incorrect password — please try again.</div>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <a class="logo" href="/" title="Return to home" style="cursor:pointer;text-decoration:none;color:inherit;"><svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><path class="shield" d="M32 3 L57 12 V32 C57 47 46 57 32 61 C18 57 7 47 7 32 V12 Z" fill="#0a2540"/><path d="M10 34 H23 L27 25 L31 44 L35 34 H54" fill="none" stroke="#e11d2a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Med</span>Command</a>
+  <div class="topbar-sep"></div>
+  <h2>Protocol Editor</h2>
+  <div class="spacer"></div>
+  <span id="save-status" class="status-saved" style="display:none"></span>
+  <button class="btn btn-ghost" onclick="downloadBackup()" title="Download a backup of all protocols">⬇ Backup</button>
+  <button class="btn btn-ghost" onclick="document.getElementById('restore-file').click()" title="Restore protocols from a backup file">⟲ Restore</button>
+  <input type="file" id="restore-file" accept=".json,application/json" style="display:none" onchange="restoreBackup(this)">
+  <button class="btn btn-ghost" onclick="openImport()" title="Bulk import protocols from Word, Markdown, or JSON">⬆ Import</button>
+  <button class="btn btn-ghost" onclick="openSettings()">⚙ Settings</button>
+  <button class="btn btn-primary" id="save-btn" onclick="saveCurrentProtocol()" disabled>💾 Save Protocol</button>
+  <a href="/" class="btn btn-ghost" title="Back to protocol viewer">← Viewer</a>
+</div>
+
+<!-- MAIN SHELL -->
+<div id="shell">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <h3>Protocols <span id="proto-count" style="color:var(--accent)"></span></h3>
+      <input type="text" id="search-protocols" placeholder="Search…" oninput="renderList()">
+      <button class="btn btn-primary" id="new-btn" onclick="newProtocol()">+ New Protocol</button>
+    </div>
+    <div id="set-tabs"></div>
+    <div id="protocol-list"></div>
+  </div>
+
+  <!-- EDITOR AREA -->
+  <div id="editor-area">
+
+    <!-- EMPTY STATE -->
+    <div id="empty-state">
+      <div class="es-icon">📋</div>
+      <p>Select a protocol to edit, or create a new one.</p>
+      <button class="btn btn-primary" onclick="newProtocol()">+ New Protocol</button>
+    </div>
+
+    <!-- EDITOR (hidden until protocol selected) -->
+    <div id="editor-wrap" style="display:none;flex-direction:column;flex:1;overflow:hidden;">
+
+      <!-- FIELDS TOOLBAR -->
+      <div id="editor-toolbar">
+        <div class="field-group">
+          <label>Title</label>
+          <input type="text" id="f-title" class="field-input wide" placeholder="Protocol title" oninput="markUnsaved()">
+        </div>
+        <div class="field-group">
+          <label>Protocol Set</label>
+          <select id="f-set" class="field-input" onchange="markUnsaved()"></select>
+        </div>
+        <div class="field-group">
+          <label>Skill Level</label>
+          <select id="f-level" class="field-input" onchange="markUnsaved()"></select>
+        </div>
+        <div class="field-group tag-picker">
+          <label>Category Tags</label>
+          <button type="button" class="field-input tag-picker-btn" id="tag-picker-btn" onclick="toggleTagPicker(event)">
+            <span class="tp-summary" id="tp-summary"><span class="tp-placeholder">Select tags…</span></span>
+            <span class="tp-caret">▾</span>
+          </button>
+          <div class="tag-picker-menu" id="tag-picker-menu"></div>
+        </div>
+        <div class="field-group">
+          <label>Revised</label>
+          <input type="date" id="f-revised" class="field-input" onchange="markUnsaved()">
+        </div>
+        <div class="toolbar-sep"></div>
+        <button class="btn btn-danger" onclick="deleteCurrentProtocol()" title="Delete this protocol">🗑 Delete</button>
+      </div>
+
+      <!-- SYNTAX HINTS BAR -->
+      <div id="syntax-bar"></div>
+
+      <!-- SPLIT PANE -->
+      <div id="split">
+        <div id="write-pane">
+          <div class="pane-header">
+            ✏ Write
+            <div class="ph-actions">
+              <button class="ph-btn" onclick="insertFence()" title="Insert skill fence at cursor">+ Fence</button>
+              <button class="ph-btn" onclick="insertTable()" title="Insert table template">+ Table</button>
+              <button class="ph-btn" onclick="insertCallout()" title="Insert callout block">+ Note</button>
+              <button class="ph-btn" onclick="pickImage()" title="Insert an image at the cursor (you can also paste or drag an image into the editor)">+ Image</button>
+              <input type="file" id="image-input" accept="image/*" multiple style="display:none" onchange="insertImageFiles(this.files); this.value='';">
+            </div>
+          </div>
+          <textarea id="protocol-editor"
+            placeholder="Write your protocol in CommonMark Markdown here…&#10;&#10;Use ::: levelid … ::: to create skill-level sections."
+            oninput="onEditorInput()" onkeydown="handleEditorKey(event)"
+            onpaste="onEditorPaste(event)" ondragover="event.preventDefault()" ondrop="onEditorDrop(event)"
+            spellcheck="true"></textarea>
+        </div>
+        <div id="preview-pane">
+          <div class="pane-header">
+            👁 Live Preview
+            <div class="ph-actions">
+              <button class="ph-btn" onclick="copyProtocolLink()" title="Copy link to this protocol">🔗 Link</button>
+            </div>
+          </div>
+          <div id="preview-content"><div class="preview-body" id="preview-body"></div></div>
+        </div>
+      </div>
+
+      <!-- META BAR -->
+      <div id="meta-bar">
+        <span>ID: <b id="m-id">—</b></span>
+        <span>Words: <b id="m-words">0</b></span>
+        <span>Chars: <b id="char-count">0</b></span>
+        <span title="Images are stored inside the protocol; each protocol can hold about 500 KB in total">🖼 <b id="m-size">0 images</b></span>
+        <span>Sections: <b id="m-sections">0</b></span>
+        <span id="m-unsaved" style="color:var(--yellow);display:none;">● Unsaved changes</span>
+      </div>
+
+    </div><!-- /editor-wrap -->
+  </div><!-- /editor-area -->
+</div><!-- /shell -->
+
+<!-- SETTINGS PANEL -->
+<div id="settings-panel">
+  <div class="settings-box">
+    <h2>⚙ Settings</h2>
+
+    <div class="settings-section">
+      <h3>Protocol Sets</h3>
+      <div class="s-row">
+        <input type="text" class="s-input" id="s-set-name" placeholder="Set name (e.g. ALS 2025)">
+        <button class="btn btn-primary" onclick="addSet()">Add</button>
+      </div>
+      <div id="s-sets-list"></div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Category Tags</h3>
+      <div class="s-row">
+        <input type="text" class="s-input" id="s-tag-name" placeholder="Tag name">
+        <input type="color" id="s-tag-color" value="#2979ff" style="width:36px;height:32px;border:none;cursor:pointer;background:none;border-radius:4px;">
+        <button class="btn btn-primary" onclick="addTag()">Add</button>
+      </div>
+      <div id="s-tags-list" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;"></div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Skill Levels</h3>
+      <div class="s-row">
+        <input type="text" class="s-input" id="s-level-name" placeholder="Level name (e.g. CCTP)">
+        <input type="color" id="s-level-color" value="#9c27b0" style="width:36px;height:32px;border:none;cursor:pointer;background:none;border-radius:4px;">
+        <button class="btn btn-primary" onclick="addLevel()">Add</button>
+      </div>
+      <div id="s-levels-list" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;"></div>
+    </div>
+
+    <div class="settings-section">
+      <h3>About Page</h3>
+      <p style="font-size:.8rem;color:var(--text3);margin:0 0 6px;">Markdown shown on the viewer's About page. Visible to all users.</p>
+      <textarea class="s-input" id="s-about" style="width:100%;min-height:140px;font-family:'Consolas','Monaco',monospace;font-size:.82rem;line-height:1.5;resize:vertical;" placeholder="## About your agency&#10;&#10;Write anything here in Markdown…"></textarea>
+      <div class="s-row" style="justify-content:flex-end;margin-top:6px;">
+        <button class="btn btn-primary" onclick="saveAbout()">Save About Page</button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Admin Password</h3>
+      <div class="s-row">
+        <input type="password" class="s-input" id="s-new-pw" placeholder="New password">
+        <button class="btn btn-primary" onclick="changePassword()">Update</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px;">
+      <button class="btn btn-ghost" onclick="closeSettings()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT MODAL -->
+<div id="import-modal">
+  <div class="import-box" id="import-box">
+    <h2>⬆ Import Protocols</h2>
+
+    <!-- Step 1: choose files -->
+    <div id="import-step-files">
+      <div class="settings-section" style="margin-bottom:14px;">
+        <h3 style="margin-top:0;">Upload Word / Markdown Files</h3>
+        <p style="margin:0 0 8px;">
+          Choose a Word protocol book or individual protocol files (<code>.docx</code>, <code>.md</code>, <code>.txt</code>).
+          In Word files, each <b>Heading 2</b> starts a protocol, and the scope column (ALL, EMT, MEDIC, OH, KY, IN …) becomes its skill-level sections.
+          You'll review everything before anything is saved.
+        </p>
+        <div class="s-row">
+          <input type="file" id="import-files" accept=".docx,.md,.markdown,.txt" multiple style="flex:1;">
+          <button class="btn btn-primary" id="import-convert-btn" onclick="convertImportFiles()">Convert</button>
+        </div>
+        <div id="import-files-status" style="margin-top:6px;font-size:.8rem;color:var(--text3);"></div>
+      </div>
+
+      <details class="import-advanced">
+        <summary>Advanced: paste protocol JSON</summary>
+        <p style="margin-top:8px;">Paste a JSON array of protocol objects (for example the <code>protocols</code> array from a backup). Each needs a <code>title</code>; existing protocols with a matching <code>id</code> are updated.</p>
+        <textarea class="import-ta" id="import-ta" placeholder='[
+  {
+    "title": "M406: Hypoglycemia",
+    "tags": ["medical"],
+    "content": "## M406: Hypoglycemia\n\n::: emt\n- Oral glucose 15g PO\n:::"
+  }
+]'></textarea>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+          <button class="btn btn-ghost" onclick="doImport()">Import JSON</button>
+        </div>
+      </details>
+
+      <div style="display:flex;gap:10px;margin-top:14px;justify-content:flex-end;">
+        <button class="btn btn-ghost" onclick="closeImport()">Close</button>
+      </div>
+    </div>
+
+    <!-- Step 2: review -->
+    <div id="import-step-review" style="display:none;">
+      <div class="imp-controls">
+        <label>Import into set
+          <select id="imp-set" onchange="onImportSetChange()"></select>
+        </label>
+        <label id="imp-newset-wrap" style="display:none;">New set name
+          <input type="text" id="imp-newset" placeholder="e.g. 2027 Patient Care Guidelines">
+        </label>
+        <label>Skill level for new protocols
+          <select id="imp-level"></select>
+        </label>
+      </div>
+      <div id="imp-doc-warnings"></div>
+      <div class="imp-summary" id="imp-summary"></div>
+      <div class="imp-body">
+        <div class="imp-list-wrap">
+          <table class="imp-list">
+            <thead><tr>
+              <th><input type="checkbox" id="imp-all" onchange="toggleImportAll(this.checked)" title="Select all"></th>
+              <th>Protocol</th><th>Scopes</th><th>Action</th>
+            </tr></thead>
+            <tbody id="imp-rows"></tbody>
+          </table>
+        </div>
+        <div class="imp-preview" id="imp-preview">
+          <div class="imp-preview-empty">Select a protocol to preview it.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:14px;align-items:center;">
+        <button class="btn btn-ghost" onclick="importBack()">← Back</button>
+        <span id="imp-progress" style="flex:1;font-size:.8rem;color:var(--text3);"></span>
+        <button class="btn btn-ghost" onclick="closeImport()">Cancel</button>
+        <button class="btn btn-primary" id="imp-go" onclick="runImport()">Import</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════
+let token = sessionStorage.getItem('medcmd_token') || null;
+let state = { sets: [], tags: [], levels: [], protocols: [], aboutContent: '' };
+let currentId = null;
+let unsaved = false;
+let selectedTags = []; // category tag ids for the protocol currently open in the editor
+let previewTimer = null;
+let activeSetFilter = 'all';
+
+// ══════════════════════════════════════════════════
+// API HELPERS
+// ══════════════════════════════════════════════════
+const api = async (method, path, body) => {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const r = await fetch('/api' + path, opts);
+  if (r.status === 401) { logout(); throw new Error('Unauthorized'); }
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+};
+
+// ══════════════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════════════
+function logout() {
+  token = null;
+  sessionStorage.removeItem('medcmd_token');
+  document.getElementById('login-modal').style.display = 'flex';
+}
+
+async function doLogin() {
+  const pw = document.getElementById('pw-input').value;
+  if (!pw) return;
+  // Always clear any existing stale token before attempting a fresh login
+  sessionStorage.removeItem('medcmd_token');
+  token = null;
+
+  try {
+    const r = await fetch('/api/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw })
+    });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      throw new Error(err.error || 'Invalid password');
+    }
+    const d = await r.json();
+    token = d.token;
+    sessionStorage.setItem('medcmd_token', token);
+    document.getElementById('login-modal').style.display = 'none';
+    document.getElementById('pw-input').value = '';
+    document.getElementById('login-err').style.display = 'none';
+    await loadAll();
+  } catch(e) {
+    document.getElementById('login-err').textContent = e.message === 'Invalid password'
+      ? 'Incorrect password — please try again.'
+      : 'Login failed: ' + e.message;
+    document.getElementById('login-err').style.display = 'block';
+  }
+}
+
+// ══════════════════════════════════════════════════
+// LOAD ALL DATA
+// ══════════════════════════════════════════════════
+async function loadAll() {
+  try {
+    const s = await fetch('/api/state').then(r => r.json());
+    state.sets      = s.sets      || [];
+    state.tags      = s.tags      || [];
+    state.levels    = s.levels    || [];
+    state.protocols = s.protocols || [];
+    state.aboutContent = typeof s.aboutContent === 'string' ? s.aboutContent : '';
+    rebuildUI();
+  } catch(e) {
+    toast('Failed to load data: ' + e.message, 'error');
+  }
+}
+
+function rebuildUI() {
+  renderSetTabs();
+  renderList();
+  populateFieldSelects();
+  renderSettingsLists();
+  renderSyntaxBar();
+  renderTagPicker();
+}
+
+// ══════════════════════════════════════════════════
+// SIDEBAR
+// ══════════════════════════════════════════════════
+function renderSetTabs() {
+  const el = document.getElementById('set-tabs');
+  el.innerHTML = `<span class="set-tab ${activeSetFilter==='all'?'active':''}" onclick="setFilter('all')">All</span>` +
+    state.sets.map(s =>
+      `<span class="set-tab ${activeSetFilter===s.id?'active':''}" onclick="setFilter('${esc(s.id)}')">${esc(s.name)}</span>`
+    ).join('');
+}
+
+function setFilter(id) {
+  activeSetFilter = id;
+  renderSetTabs();
+  renderList();
+}
+
+function renderList() {
+  const q = document.getElementById('search-protocols').value.toLowerCase();
+  let protos = state.protocols;
+  if (activeSetFilter !== 'all') protos = protos.filter(p => p.setId === activeSetFilter);
+  if (q) protos = protos.filter(p => p.title.toLowerCase().includes(q) || (p.content||'').toLowerCase().includes(q));
+
+  const el = document.getElementById('protocol-list');
+  document.getElementById('proto-count').textContent = `(${state.protocols.length})`;
+
+  if (!protos.length) {
+    el.innerHTML = `<div class="no-protos">${q ? 'No results for "'+esc(q)+'"' : 'No protocols yet.<br>Click + New Protocol to start.'}</div>`;
+    return;
+  }
+
+  el.innerHTML = protos.map(p => {
+    const lvl = state.levels.find(l => l.id === p.level);
+    const dot  = lvl ? `<span class="pi-dot" style="background:${lvl.color}"></span>` : '';
+    const badge = lvl ? `<span class="pi-badge" style="background:${lvl.color}22;color:${lvl.color};border:1px solid ${lvl.color}44">${esc(lvl.name)}</span>` : '';
+    const setName = (state.sets.find(s => s.id === p.setId) || {}).name || '';
+    return `
+      <div class="proto-item ${p.id === currentId ? 'active' : ''}" onclick="selectProtocol('${esc(p.id)}')">
+        ${dot}
+        <div style="flex:1;min-width:0;">
+          <div class="pi-title">${esc(p.title)}</div>
+          <div class="pi-set">${esc(setName)}</div>
+        </div>
+        ${badge}
+      </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════
+// PROTOCOL SELECT / EDIT
+// ══════════════════════════════════════════════════
+function selectProtocol(id) {
+  if (unsaved && !confirm('You have unsaved changes. Discard them?')) return;
+  const p = state.protocols.find(x => x.id === id);
+  if (!p) return;
+  currentId = id;
+  unsaved = false;
+
+  document.getElementById('empty-state').style.display   = 'none';
+  document.getElementById('editor-wrap').style.display   = 'flex';
+  document.getElementById('save-btn').disabled = false;
+
+  document.getElementById('f-title').value   = p.title   || '';
+  document.getElementById('f-set').value     = p.setId   || (state.sets[0]?.id || '');
+  document.getElementById('f-level').value   = p.level   || (state.levels[0]?.id || '');
+  selectedTags = [...(p.tags || [])];
+  document.getElementById('f-revised').value = p.revised || '';
+  setEditorContent(p.content || '');
+  renderTagPicker();
+
+  updateMeta();
+  updatePreview();
+  updateSaveStatus('saved');
+  renderList();
+}
+
+function newProtocol() {
+  if (unsaved && !confirm('You have unsaved changes. Discard them?')) return;
+  currentId = null;
+  unsaved = false;
+
+  document.getElementById('empty-state').style.display  = 'none';
+  document.getElementById('editor-wrap').style.display  = 'flex';
+  document.getElementById('save-btn').disabled = false;
+
+  document.getElementById('f-title').value   = '';
+  document.getElementById('f-set').value     = state.sets[0]?.id || '';
+  document.getElementById('f-level').value   = state.levels[0]?.id || '';
+  selectedTags = [];
+  document.getElementById('f-revised').value = new Date().toISOString().split('T')[0];
+  setEditorContent(defaultTemplate());
+  renderTagPicker();
+
+  updateMeta();
+  updatePreview();
+  document.getElementById('f-title').focus();
+  updateSaveStatus('unsaved');
+  markUnsaved();
+}
+
+function defaultTemplate() {
+  const levels = state.levels.map(l => l.id);
+  if (!levels.length) return '## Protocol Title\n\n**Indications:** When this protocol applies.\n\n---\n\n### Initial Assessment\n- Scene safety / BSI\n';
+  const fences = levels.map(l => `::: ${l}\n### ${state.levels.find(x=>x.id===l)?.name || l} Interventions\n- Step one\n- Step two\n:::`).join('\n\n');
+  return `## Protocol Title\n\n**Indications:** When this protocol applies.\n\n**Contraindications:** When NOT to use.\n\n---\n\n### Initial Assessment\n- Scene safety / BSI precautions\n- Obtain history and vital signs\n\n---\n\n${fences}\n\n---\n\n### Related Protocols\n- [See Protocol Name](protocol:p001)\n`;
+}
+
+async function saveCurrentProtocol() {
+  const title   = document.getElementById('f-title').value.trim();
+  if (!title) { toast('Title is required', 'error'); return; }
+
+  const proto = {
+    title,
+    setId:   document.getElementById('f-set').value,
+    level:   document.getElementById('f-level').value,
+    tags:    [...selectedTags],
+    revised: document.getElementById('f-revised').value,
+    content: getEditorContent(),
+  };
+
+  updateSaveStatus('saving');
+  try {
+    let saved;
+    if (currentId) {
+      saved = await api('PUT', '/protocols/' + currentId, proto);
+      const idx = state.protocols.findIndex(p => p.id === currentId);
+      if (idx >= 0) state.protocols[idx] = saved;
+    } else {
+      saved = await api('POST', '/protocols', proto);
+      state.protocols.push(saved);
+      currentId = saved.id;
+    }
+    unsaved = false;
+    updateSaveStatus('saved');
+    document.getElementById('m-unsaved').style.display = 'none';
+    renderList();
+    toast('Protocol saved and live for all users ✓', 'success');
+  } catch(e) {
+    updateSaveStatus('error');
+    toast('Save failed: ' + e.message, 'error');
+  }
+}
+
+async function deleteCurrentProtocol() {
+  if (!currentId) return;
+  const p = state.protocols.find(x => x.id === currentId);
+  if (!confirm(`Delete "${p?.title || 'this protocol'}"? This cannot be undone.`)) return;
+
+  try {
+    await api('DELETE', '/protocols/' + currentId);
+    state.protocols = state.protocols.filter(x => x.id !== currentId);
+    currentId = null;
+    unsaved = false;
+    document.getElementById('editor-wrap').style.display = 'none';
+    document.getElementById('empty-state').style.display = 'flex';
+    document.getElementById('save-btn').disabled = true;
+    renderList();
+    toast('Protocol deleted', 'success');
+  } catch(e) {
+    toast('Delete failed: ' + e.message, 'error');
+  }
+}
+
+// ══════════════════════════════════════════════════
+// EDITOR INPUT & PREVIEW
+// ══════════════════════════════════════════════════
+function onEditorInput() {
+  markUnsaved();
+  updateMeta();
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(updatePreview, 300);
+}
+
+function markUnsaved() {
+  unsaved = true;
+  document.getElementById('m-unsaved').style.display = 'inline';
+  updateSaveStatus('unsaved');
+}
+
+function updateSaveStatus(status) {
+  const el = document.getElementById('save-status');
+  el.style.display = '';
+  el.className = '';
+  if (status === 'saved')   { el.textContent = '✓ Saved'; el.className = 'status-saved'; }
+  if (status === 'saving')  { el.textContent = '⏳ Saving…'; el.className = 'status-saving'; }
+  if (status === 'error')   { el.textContent = '✕ Save failed'; el.className = 'status-error'; }
+  if (status === 'unsaved') { el.textContent = '● Unsaved'; el.className = 'status-unsaved'; }
+}
+
+function updateMeta() {
+  const content = document.getElementById('protocol-editor').value;
+  const words = content.trim() ? content.trim().split(/\s+/).length : 0;
+  const chars = content.length;
+  const fences = (content.match(/^:::\s*[a-z]/gm) || []).length;
+  const total = getEditorContent().length;
+  const imgCount = usedImageIds(content).filter(id => editorImages.has(id)).length;
+  document.getElementById('m-id').textContent    = currentId || '(new)';
+  document.getElementById('m-words').textContent = words;
+  document.getElementById('char-count').textContent = chars;
+  document.getElementById('m-sections').textContent = fences;
+  document.getElementById('char-count').className = (chars > 50000 || total > MAX_CONTENT * 0.9) ? 'warn' : '';
+  const sizeEl = document.getElementById('m-size');
+  sizeEl.textContent = `${imgCount} image${imgCount === 1 ? '' : 's'} · ${Math.round(total / MAX_CONTENT * 100)}% of size limit`;
+  sizeEl.className = total > MAX_CONTENT * 0.9 ? 'warn' : '';
+}
+
+function updatePreview() {
+  const content = getEditorContent();
+  const html = renderProtocolContent(content);
+  document.getElementById('preview-body').innerHTML = html;
+}
+
+// Escape a string for safe interpolation into innerHTML templates.
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Pick black or white text for readable contrast against an arbitrary
+// user-configured background color (skill-level colors are freely chosen
+// in Settings and can be light, e.g. yellow, where white text fails contrast).
+function contrastText(hex) {
+  const c = (hex || '#888888').replace('#', '');
+  const r = parseInt(c.substr(0, 2), 16), g = parseInt(c.substr(2, 2), 16), b = parseInt(c.substr(4, 2), 16);
+  const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+  return yiq >= 128 ? '#111318' : '#fff';
+}
+
+// ── Embedded images (same format as the main app) ──
+// Stored at the end of a protocol as  [img-ab12cd]: <data:image/...> "WxH"
+// and referenced with  ![Caption][img-ab12cd].  The editor keeps the bulky
+// definitions out of the textarea (in editorImages) and re-joins them on
+// save/preview, dropping any whose reference was deleted.
+const IMG_DEF_RE = /^\[(img-[a-z0-9]+)\]:\s*<?(data:image\/[^\s>]+)>?(?:\s+"(\d+)x(\d+)")?\s*$/i;
+const IMG_REF_RE = /\]\[(img-[a-z0-9]+)\]/gi;
+const MAX_CONTENT = 500000;          // server-side cap on protocol content
+const IMG_TARGET_BYTES = 300000;     // aim for each embedded image to stay under this
+const IMG_MAX_DIM = 1600;            // longest side, px
+
+function splitImageDefs(md) {
+  const defs = new Map();
+  const body = [];
+  for (const line of (md || '').split('\n')) {
+    const m = line.match(IMG_DEF_RE);
+    if (m) defs.set(m[1].toLowerCase(), line.trim());
+    else body.push(line);
+  }
+  return { body: body.join('\n').replace(/\n+$/, '\n'), defs };
+}
+
+function usedImageIds(text) {
+  return [...new Set((text.match(IMG_REF_RE) || []).map(s => s.slice(2, -1).toLowerCase()))];
+}
+
+function withImageDefs(text, defs) {
+  if (!defs.size) return text;
+  const lines = usedImageIds(text).filter(id => defs.has(id)).map(id => defs.get(id));
+  return lines.length ? text + '\n\n' + lines.join('\n') + '\n' : text;
+}
+
+function sizeImages(html) {
+  return html.replace(/<img([^>]*?) title="(\d+)x(\d+)"/g, '<img$1 width="$2" height="$3"');
+}
+
+let editorImages = new Map();
+
+function setEditorContent(content) {
+  const { body, defs } = splitImageDefs(content);
+  editorImages = defs;
+  document.getElementById('protocol-editor').value = body;
+}
+
+// Full protocol content: editor text + definitions for images still referenced.
+function getEditorContent() {
+  const body = document.getElementById('protocol-editor').value.replace(/\s+$/, '');
+  const ids = usedImageIds(body).filter(id => editorImages.has(id));
+  if (!ids.length) return body;
+  return body + '\n\n' + ids.map(id => editorImages.get(id)).join('\n') + '\n';
+}
+
+function readAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Could not read that image'));
+    img.src = src;
+  });
+}
+
+// Shrink to IMG_MAX_DIM, then try PNG (sharp for diagrams/charts) and JPEG
+// (small for photos) and keep the smaller, scaling down until under target.
+async function compressImage(file) {
+  return compressImageSrc(await readAsDataURL(file));
+}
+
+async function compressImageSrc(src, target = IMG_TARGET_BYTES) {
+  const img = await loadImage(src);
+  let scale = Math.min(1, IMG_MAX_DIM / Math.max(img.naturalWidth, img.naturalHeight));
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);   // flatten transparency onto white
+    ctx.drawImage(img, 0, 0, w, h);
+    const png = c.toDataURL('image/png');
+    const jpg = c.toDataURL('image/jpeg', 0.82);
+    const best = png.length <= jpg.length ? png : jpg;
+    if (best.length <= target || w < 400) return { src: best, w, h };
+    scale *= 0.8;
+  }
+  throw new Error('Image is too large even after compression');
+}
+
+async function insertImageFiles(files) {
+  const list = [...files].filter(f => f.type && f.type.startsWith('image/'));
+  if (!list.length) { toast('Please choose an image file (PNG, JPG, GIF…)', 'error'); return; }
+  for (const file of list) {
+    try {
+      toast('Processing image…');
+      const { src, w, h } = await compressImage(file);
+      const id = 'img-' + Math.random().toString(36).slice(2, 10);
+      const def = `[${id}]: <${src}> "${w}x${h}"`;
+      if (getEditorContent().length + def.length + 50 > MAX_CONTENT) {
+        toast('Not enough room: this protocol has hit its size limit. Remove an image or use a smaller one.', 'error');
+        return;
+      }
+      editorImages.set(id, def);
+      const caption = (file.name || 'Image').replace(/\.[^.]+$/, '').replace(/[\[\]]/g, '') || 'Image';
+      insertSnippet(`\n![${caption}][${id}]\n`);
+      toast(`Image added (${Math.round(src.length / 1024)} KB)`, 'success');
+    } catch (e) {
+      toast(e.message || 'Could not add image', 'error');
+    }
+  }
+}
+
+function pickImage() {
+  document.getElementById('image-input').click();
+}
+
+function onEditorPaste(e) {
+  const files = e.clipboardData && e.clipboardData.files;
+  if (files && files.length && [...files].some(f => f.type.startsWith('image/'))) {
+    e.preventDefault();
+    insertImageFiles(files);
+  }
+}
+
+function onEditorDrop(e) {
+  const files = e.dataTransfer && e.dataTransfer.files;
+  if (files && files.length) {
+    e.preventDefault();
+    const ta = e.target;
+    // Put the cursor where the image was dropped, when the browser can tell us.
+    if (document.caretPositionFromPoint) {
+      const pos = document.caretPositionFromPoint(e.clientX, e.clientY);
+      if (pos && pos.offsetNode === ta) ta.setSelectionRange(pos.offset, pos.offset);
+    }
+    insertImageFiles(files);
+  }
+}
+
+// ── Fence renderer (same logic as main app) ──────
+function renderProtocolContent(md) {
+  const levelIds = state.levels.map(l => l.id.toLowerCase());
+  const { body: mdBody, defs: imgDefs } = splitImageDefs(md);
+  const lines = mdBody.split('\n');
+  const chunks = [];
+  let currentType = 'plain', currentLevel = null, buffer = [];
+
+  function flush() {
+    if (buffer.length) chunks.push({ type: currentType, levelId: currentLevel, text: buffer.join('\n') });
+    buffer = [];
+  }
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const openMatch = trimmed.match(/^:::\s*([a-zA-Z0-9_-]+)\s*$/);
+    const isClose   = trimmed === ':::';
+    if (currentType === 'plain' && openMatch) {
+      const lid = openMatch[1].toLowerCase();
+      if (levelIds.includes(lid)) { flush(); currentType = 'skill'; currentLevel = lid; continue; }
+    }
+    if (currentType === 'skill' && isClose) { flush(); currentType = 'plain'; currentLevel = null; continue; }
+    buffer.push(line);
+  }
+  flush();
+
+  const usedLevels = [...new Set(chunks.filter(c=>c.type==='skill').map(c=>c.levelId))];
+  let html = '';
+
+  if (usedLevels.length) {
+    const items = usedLevels.map(lid => {
+      const lvl = state.levels.find(l=>l.id.toLowerCase()===lid) || { name: lid, color: '#888' };
+      return `<span class="skill-legend-item"><span class="skill-legend-dot" style="background:${lvl.color}"></span>${esc(lvl.name)}</span>`;
+    }).join('');
+    html += `<div class="skill-legend"><strong style="margin-right:6px;color:var(--text2)">Skill Levels:</strong>${items}</div>`;
+  }
+
+  for (const chunk of chunks) {
+    // Sanitize after the protocol-link rewrite so those links survive; protocol
+    // content can come from imported files and is not trusted HTML.
+    const rendered = sizeImages(DOMPurify.sanitize(
+      marked.parse(withImageDefs(chunk.text, imgDefs)).replace(/href="protocol:([^"]+)"/g, 'href="#" data-pid="$1" title="Protocol: $1"')
+    ));
+    if (chunk.type === 'plain') {
+      html += rendered;
+    } else {
+      const lvl = state.levels.find(l=>l.id.toLowerCase()===chunk.levelId) || { name: chunk.levelId.toUpperCase(), color: '#888888' };
+      html += `<div class="skill-section" style="border-left-color:${lvl.color}">
+        <div class="skill-section-header" style="background:${lvl.color};color:${contrastText(lvl.color)}">🏥 ${esc(lvl.name)} Scope</div>
+        <div class="skill-section-body">${rendered}</div>
+      </div>`;
+    }
+  }
+  return html;
+}
+
+// ══════════════════════════════════════════════════
+// SYNTAX BAR
+// ══════════════════════════════════════════════════
+function renderSyntaxBar() {
+  const bar = document.getElementById('syntax-bar');
+  const snippets = [
+    ['**bold**', '**bold**'],
+    ['*italic*', '*italic*'],
+    ['## H2', '## Heading\n'],
+    ['### H3', '### Heading\n'],
+    ['- list', '- Item\n'],
+    ['1. list', '1. Item\n'],
+    ['> note', '> Note text\n'],
+    ['table', '| Col1 | Col2 |\n|------|------|\n| A    | B    |\n'],
+    ['---', '\n---\n'],
+    ['`code`', '`code`'],
+    ['[link](url)', '[text](https://)'],
+    ['[protocol](protocol:id)', '[See Protocol](protocol:p001)'],
+  ];
+
+  const levelBtns = state.levels.map(l =>
+    `<button class="syn-btn fence-btn" onclick="insertSnippet('::: ${esc(l.id)}\\n\\n:::')" title="Insert ${esc(l.name)} section">::: ${esc(l.id)}</button>`
+  ).join('');
+
+  bar.innerHTML = snippets.map(([label, snippet]) =>
+    `<button class="syn-btn" onclick="insertSnippet(${JSON.stringify(snippet)})">${label}</button>`
+  ).join('') + (levelBtns ? '<span style="width:1px;background:var(--border);margin:0 4px;display:inline-block;height:20px;vertical-align:middle"></span>' + levelBtns : '');
+}
+
+// ══════════════════════════════════════════════════
+// EDITOR HELPERS
+// ══════════════════════════════════════════════════
+function insertSnippet(text) {
+  const ta = document.getElementById('protocol-editor');
+  const start = ta.selectionStart;
+  const end   = ta.selectionEnd;
+  const before = ta.value.substring(0, start);
+  const after  = ta.value.substring(end);
+  ta.value = before + text + after;
+  const cursor = start + text.length;
+  ta.setSelectionRange(cursor, cursor);
+  ta.focus();
+  onEditorInput();
+}
+
+function insertFence() {
+  if (!state.levels.length) { toast('No skill levels defined yet — add them in Settings', 'error'); return; }
+  const l = state.levels[0];
+  insertSnippet(`::: ${l.id}\n### ${l.name} Interventions\n- Step one\n- Step two\n:::`);
+}
+
+function insertTable() {
+  insertSnippet('\n| Column 1 | Column 2 | Column 3 |\n|----------|----------|----------|\n| Cell A   | Cell B   | Cell C   |\n');
+}
+
+function insertCallout() {
+  insertSnippet('\n> **Note:** Important information here.\n');
+}
+
+function handleEditorKey(e) {
+  // Tab key → insert 2 spaces
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    insertSnippet('  ');
+  }
+  // Ctrl/Cmd+S → save
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    e.preventDefault();
+    saveCurrentProtocol();
+  }
+}
+
+function copyProtocolLink() {
+  if (!currentId) return;
+  const link = `${window.location.origin}/#protocol:${currentId}`;
+  navigator.clipboard.writeText(link).then(() => toast('Protocol link copied ✓', 'success'));
+}
+
+// ══════════════════════════════════════════════════
+// FIELD POPULATION
+// ══════════════════════════════════════════════════
+function populateFieldSelects() {
+  const setEl = document.getElementById('f-set');
+  const lvlEl = document.getElementById('f-level');
+  const curSet = setEl.value;
+  const curLvl = lvlEl.value;
+  setEl.innerHTML = state.sets.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  lvlEl.innerHTML = state.levels.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
+  if (curSet) setEl.value = curSet;
+  if (curLvl) lvlEl.value = curLvl;
+}
+
+// ══════════════════════════════════════════════════
+// CATEGORY TAG PICKER
+// ══════════════════════════════════════════════════
+// Drops stale ids (tags deleted in Settings since this protocol was saved)
+// so the summary/save payload never reference a tag that no longer exists.
+function pruneSelectedTags() {
+  const validIds = new Set(state.tags.map(t => t.id));
+  selectedTags = selectedTags.filter(id => validIds.has(id));
+}
+
+function renderTagPicker() {
+  pruneSelectedTags();
+
+  const menu = document.getElementById('tag-picker-menu');
+  menu.innerHTML = state.tags.length
+    ? state.tags.map(t => {
+        const checked = selectedTags.includes(t.id);
+        return `
+          <div class="tp-option" onclick="toggleTagSelection('${esc(t.id)}')">
+            <span class="tp-check ${checked ? 'checked' : ''}">${checked ? '✓' : ''}</span>
+            <span class="tp-dot" style="background:${t.color}"></span>
+            ${esc(t.name)}
+          </div>`;
+      }).join('')
+    : '<div class="tp-empty">No category tags yet — add some in Settings.</div>';
+
+  const summary = document.getElementById('tp-summary');
+  summary.innerHTML = selectedTags.length
+    ? selectedTags.map(id => {
+        const t = state.tags.find(x => x.id === id);
+        return t ? `<span class="tp-mini-chip"><span class="tp-mini-dot" style="background:${t.color}"></span>${esc(t.name)}</span>` : '';
+      }).join('')
+    : '<span class="tp-placeholder">Select tags…</span>';
+}
+
+function toggleTagSelection(id) {
+  selectedTags = selectedTags.includes(id) ? selectedTags.filter(x => x !== id) : [...selectedTags, id];
+  renderTagPicker();
+  markUnsaved();
+}
+
+function toggleTagPicker(e) {
+  e.stopPropagation();
+  document.getElementById('tag-picker-menu').classList.toggle('open');
+}
+
+document.addEventListener('click', e => {
+  // Use composedPath (captured at dispatch time), not e.target/contains() —
+  // selecting an option rebuilds the menu's innerHTML synchronously during
+  // the bubble phase, which detaches e.target before it reaches here and
+  // makes a plain `.contains(e.target)` check always report "outside".
+  const path = e.composedPath ? e.composedPath() : [e.target];
+  const insidePicker = path.some(el => el.classList && el.classList.contains('tag-picker'));
+  if (!insidePicker) document.getElementById('tag-picker-menu').classList.remove('open');
+});
+
+// ══════════════════════════════════════════════════
+// SETTINGS
+// ══════════════════════════════════════════════════
+function openSettings() { document.getElementById('settings-panel').classList.add('open'); renderSettingsLists(); }
+function closeSettings() { document.getElementById('settings-panel').classList.remove('open'); }
+
+document.getElementById('settings-panel').addEventListener('click', e => {
+  if (e.target === document.getElementById('settings-panel')) closeSettings();
+});
+
+function renderSettingsLists() {
+  // Sets
+  document.getElementById('s-sets-list').innerHTML = state.sets.map(s =>
+    `<div class="tag-chip"><span>${esc(s.name)}</span><button class="chip-del" onclick="removeSet('${esc(s.id)}')">✕</button></div>`
+  ).join('');
+  // Tags
+  document.getElementById('s-tags-list').innerHTML = state.tags.map(t =>
+    `<div class="tag-chip"><span class="chip-dot" style="background:${t.color}"></span>${esc(t.name)}<button class="chip-del" onclick="removeTag('${esc(t.id)}')">✕</button></div>`
+  ).join('');
+  // Levels
+  document.getElementById('s-levels-list').innerHTML = state.levels.map(l =>
+    `<div class="tag-chip"><span class="chip-dot" style="background:${l.color}"></span>${esc(l.name)}<button class="chip-del" onclick="removeLevel('${esc(l.id)}')">✕</button></div>`
+  ).join('');
+  // About page content
+  const aboutEl = document.getElementById('s-about');
+  if (aboutEl) aboutEl.value = state.aboutContent || '';
+}
+
+async function saveAbout() {
+  const content = document.getElementById('s-about').value;
+  try {
+    await api('PUT', '/state', { aboutContent: content });
+    state.aboutContent = content;
+    toast('About page saved ✓', 'success');
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+async function addSet() {
+  const name = document.getElementById('s-set-name').value.trim();
+  if (!name) return;
+  try {
+    const s = await api('POST', '/sets', { id: 'set_' + Date.now(), name, url: '' });
+    state.sets.push(s);
+    document.getElementById('s-set-name').value = '';
+    renderSettingsLists(); renderSetTabs(); populateFieldSelects();
+    toast('Set added ✓', 'success');
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+async function removeSet(id) {
+  if (state.sets.length <= 1) { toast('Cannot remove last set', 'error'); return; }
+  if (!confirm('Remove this protocol set?')) return;
+  try {
+    await api('DELETE', '/sets/' + id);
+    state.sets = state.sets.filter(s => s.id !== id);
+    renderSettingsLists(); renderSetTabs(); populateFieldSelects();
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+async function addTag() {
+  const name  = document.getElementById('s-tag-name').value.trim();
+  const color = document.getElementById('s-tag-color').value;
+  if (!name) return;
+  const id = name.toLowerCase().replace(/\s+/g, '_');
+  try {
+    const t = await api('POST', '/tags', { id, name, color });
+    state.tags.push(t);
+    document.getElementById('s-tag-name').value = '';
+    renderSettingsLists();
+    toast('Tag added ✓', 'success');
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+async function removeTag(id) {
+  try {
+    await api('DELETE', '/tags/' + id);
+    state.tags = state.tags.filter(t => t.id !== id);
+    renderSettingsLists();
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+async function addLevel() {
+  const name  = document.getElementById('s-level-name').value.trim();
+  const color = document.getElementById('s-level-color').value;
+  if (!name) return;
+  const id = name.toLowerCase().replace(/\s+/g, '_');
+  try {
+    const l = await api('POST', '/levels', { id, name, color });
+    state.levels.push(l);
+    document.getElementById('s-level-name').value = '';
+    renderSettingsLists(); populateFieldSelects(); renderSyntaxBar();
+    toast('Level added ✓', 'success');
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+async function removeLevel(id) {
+  try {
+    await api('DELETE', '/levels/' + id);
+    state.levels = state.levels.filter(l => l.id !== id);
+    renderSettingsLists(); populateFieldSelects(); renderSyntaxBar();
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+async function changePassword() {
+  const pw = document.getElementById('s-new-pw').value;
+  if (!pw) return;
+  try {
+    await api('PUT', '/settings', { newPassword: pw });
+    document.getElementById('s-new-pw').value = '';
+    toast('Password updated ✓', 'success');
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+// ══════════════════════════════════════════════════
+// BULK IMPORT
+// ══════════════════════════════════════════════════
+async function restoreBackup(input) {
+  const file = input.files[0];
+  input.value = ''; // allow re-selecting the same file later
+  if (!file) return;
+
+  if (!confirm(`Restore from "${file.name}"?\n\nThis replaces all current protocols with the backup's contents. A snapshot of the current data is saved on the server first, so this can be undone.`)) return;
+
+  const formData = new FormData();
+  formData.append('file', file);
+  try {
+    const res = await fetch('/api/backup/restore', {
+      method: 'POST',
+      headers: token ? { 'Authorization': 'Bearer ' + token } : {},
+      body: formData
+    });
+    if (res.status === 401) {
+      logout();
+      toast('Your session expired — please log in again, then retry the restore.', 'error');
+      return;
+    }
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(payload.error || res.statusText);
+
+    currentId = null;
+    unsaved = false;
+    document.getElementById('editor-wrap').style.display = 'none';
+    document.getElementById('empty-state').style.display = 'flex';
+    document.getElementById('save-btn').disabled = true;
+    await loadAll();
+    toast(`Restored ${payload.protocols} protocol(s) from backup ✓`, 'success');
+  } catch (e) {
+    toast('Restore failed: ' + e.message, 'error');
+  }
+}
+
+function downloadBackup() {
+  const a = document.createElement('a');
+  a.href = '/api/backup/download';
+  a.download = '';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast('Backup download started', 'success');
+}
+
+// ── File import: convert → review → import ─────────
+// The server converts files to protocols; everything after that happens here
+// so the admin can review before anything is saved: images are compressed,
+// each protocol is matched to an existing one in the target set by its
+// protocol number, and protocol:@CODE links are resolved to real ids.
+let importItems = [];          // converted protocols + review state
+let importDocWarnings = [];
+let importSelected = -1;
+
+const IMPORT_CODE_RE = /^\s*([A-Z]{1,3}\s?-?\d{2,4}[A-Z]?|App(?:endix)?\.?\s+[A-Z0-9]{1,2})\s*[:.\-–—]/i;
+const normCode = c => String(c || '').toUpperCase().replace(/^APP(ENDIX)?\.?/, 'APP').replace(/[\s\-.]/g, '');
+function codeOf(title) {
+  const m = String(title || '').match(IMPORT_CODE_RE);
+  return m ? normCode(m[1]) : '';
+}
+
+function openImport()  {
+  importBack();
+  document.getElementById('import-modal').classList.add('open');
+}
+function closeImport() {
+  document.getElementById('import-modal').classList.remove('open');
+}
+function importBack() {
+  document.getElementById('import-box').classList.remove('reviewing');
+  document.getElementById('import-step-review').style.display = 'none';
+  document.getElementById('import-step-files').style.display = '';
+}
+
+async function convertImportFiles() {
+  const input = document.getElementById('import-files');
+  const statusEl = document.getElementById('import-files-status');
+  const btn = document.getElementById('import-convert-btn');
+  if (!input.files.length) { toast('Choose one or more files first', 'error'); return; }
+
+  btn.disabled = true;
+  try {
+    const formData = new FormData();
+    let bytes = 0;
+    for (const file of input.files) {
+      const f = await shrinkDocx(file, msg => { statusEl.textContent = msg; });
+      formData.append('files', f, file.name);
+      bytes += f.size;
+    }
+    statusEl.textContent = `Uploading and converting ${(bytes / 1048576).toFixed(1)} MB…`;
+
+    const res = await fetch('/api/import/convert', {
+      method: 'POST',
+      headers: token ? { 'Authorization': 'Bearer ' + token } : {},
+      body: formData
+    });
+    if (res.status === 401) {
+      statusEl.textContent = '';
+      logout();
+      toast('Your session expired — please log in again, then retry.', 'error');
+      return;
+    }
+    const payload = await res.json().catch(() => ({}));
+    if (res.status === 413 && !payload.error) {
+      // Rejected before reaching MedCommand: a proxy/host upload limit.
+      throw new Error(`the web server in front of MedCommand refused a ${(bytes / 1048576).toFixed(1)} MB upload. ` +
+        'Raise its upload limit (for Nginx: client_max_body_size 100m), or import the book in smaller parts.');
+    }
+    if (!res.ok) throw new Error(payload.error || res.statusText || ('HTTP ' + res.status));
+    const { protocols = [], warnings = [], errors = [] } = payload;
+    if (!protocols.length) {
+      statusEl.textContent = errors.length ? errors.map(e => `${e.file}: ${e.error}`).join('; ') : 'No protocols found in those files.';
+      toast('Nothing to import', 'error');
+      return;
+    }
+
+    importDocWarnings = warnings.map(w => ({ ...w, kind: 'warn' }))
+      .concat(errors.map(e => ({ file: e.file, message: e.error, kind: 'err' })));
+    importItems = protocols.map(p => ({
+      ...p,
+      include: true,
+      title: p.title,
+      tagsText: (p.tags || []).join(', '),
+      warnings: [...(p.warnings || [])],
+      action: 'new',
+      matchId: null,
+    }));
+
+    statusEl.textContent = `Optimizing images…`;
+    await compressImportImages(n => { statusEl.textContent = `Optimizing images… ${n}`; });
+
+    statusEl.textContent = '';
+    input.value = '';
+    showImportReview();
+  } catch (e) {
+    statusEl.textContent = '';
+    toast('Conversion failed: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// A protocol book is mostly images (often 20+ MB of full-resolution PNGs),
+// which makes the upload too big for many hosts. Before uploading, shrink
+// large images to the size MedCommand stores anyway, and empty out formats
+// the importer can't use (EMF/WMF/TIFF, and SVG copies that Word keeps next
+// to a PNG). A large PNG that is much smaller as JPEG is renamed to .jpeg,
+// with the document's references updated to match. Returns the original
+// file if it is already small or can't be read as a .docx.
+const DOCX_SHRINK_OVER = 3 * 1024 * 1024;   // only bother above this size
+async function shrinkDocx(file, status) {
+  if (!/\.docx$/i.test(file.name) || file.size < DOCX_SHRINK_OVER || !window.JSZip) return file;
+  let zip;
+  try { zip = await JSZip.loadAsync(file); } catch { return file; }
+  const media = Object.values(zip.files).filter(f => !f.dir && /^word\/media\//.test(f.name));
+  const renames = [];          // [oldName, newName] relative to word/
+  let n = 0;
+  for (const entry of media) {
+    status(`Shrinking images before upload… ${++n} of ${media.length}`);
+    const ext = entry.name.split('.').pop().toLowerCase();
+    if (['emf', 'wmf', 'tif', 'tiff', 'svg'].includes(ext)) { zip.file(entry.name, new Uint8Array(0)); continue; }
+    const type = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' }[ext];
+    if (!type) continue;
+    const data = await entry.async('uint8array');
+    if (data.length < 200 * 1024) continue;
+    try {
+      // data: URL, not blob: — the page's Content-Security-Policy only allows data: images.
+      const img = await loadImage(await readAsDataURL(new Blob([data], { type })));
+      const scale = Math.min(1, IMG_MAX_DIM / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);   // same flattening the editor applies
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      const toBlob = (t, q) => new Promise(r => c.toBlob(r, t, q));
+      let best = await toBlob(type, 0.85);
+      if (type === 'image/png') {
+        const jpg = await toBlob('image/jpeg', 0.85);
+        if (jpg && (!best || jpg.size < best.size / 2)) {
+          const newName = entry.name.replace(/\.png$/i, '.jpeg');
+          zip.remove(entry.name);
+          zip.file(newName, jpg);
+          renames.push([entry.name.slice(5), newName.slice(5)]);
+          continue;
+        }
+      }
+      if (best && best.size < data.length) zip.file(entry.name, best);
+    } catch { /* leave this image as it was */ }
+  }
+  if (renames.length) {
+    for (const rel of Object.values(zip.files).filter(f => /^word\/_rels\/.*\.rels$/.test(f.name))) {
+      let xml = await rel.async('string');
+      for (const [from, to] of renames) xml = xml.split(`"${from}"`).join(`"${to}"`).split(`"/word/${from}"`).join(`"/word/${to}"`);
+      zip.file(rel.name, xml);
+    }
+    const ct = zip.file('[Content_Types].xml');
+    if (ct) {
+      let xml = await ct.async('string');
+      if (!/Extension="jpeg"/i.test(xml)) xml = xml.replace('<Default ', '<Default Extension="jpeg" ContentType="image/jpeg"/><Default ');
+      zip.file('[Content_Types].xml', xml);
+    }
+  }
+  status('Repacking document…');
+  const out = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+  return out.size < file.size ? new File([out], file.name, { type: file.type }) : file;
+}
+
+// Shrink each embedded image so the protocol fits the server's content cap,
+// splitting the room left after the text evenly between its images.
+async function compressImportImages(progress) {
+  const total = importItems.reduce((n, p) => n + (p.imageCount || 0), 0);
+  let done = 0;
+  for (const p of importItems) {
+    if (!p.imageCount) continue;
+    const { body, defs } = splitImageDefs(p.content);
+    const room = MAX_CONTENT - body.length - 2000;
+    const target = Math.max(60000, Math.min(IMG_TARGET_BYTES, Math.floor(room / Math.max(1, defs.size)) - 200));
+    const out = [];
+    let text = body;
+    for (const [id, line] of defs) {
+      progress(`${++done} of ${total}`);
+      const m = line.match(IMG_DEF_RE);
+      try {
+        const { src, w, h } = await compressImageSrc(m[2], target);
+        out.push(`[${id}]: <${src}> "${w}x${h}"`);
+      } catch {
+        p.warnings.push('An image could not be read and was removed.');
+        text = text.replace(new RegExp(`!\\[[^\\]]*\\]\\[${id}\\]`, 'gi'), '');
+      }
+    }
+    p.content = text.replace(/\s+$/, '') + (out.length ? '\n\n' + out.join('\n') + '\n' : '');
+  }
+}
+
+function showImportReview() {
+  const setSel = document.getElementById('imp-set');
+  const prev = setSel.value;
+  setSel.innerHTML = state.sets.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('') +
+    '<option value="__new">+ New set…</option>';
+  if (prev && [...setSel.options].some(o => o.value === prev)) setSel.value = prev;
+  const fileSet = importItems.find(p => p.setId && state.sets.some(s => s.id === p.setId));
+  if (fileSet) setSel.value = fileSet.setId;
+
+  document.getElementById('imp-level').innerHTML = state.levels
+    .map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
+
+  document.getElementById('imp-doc-warnings').innerHTML = importDocWarnings
+    .map(w => `<div class="${w.kind === 'err' ? 'imp-err' : 'imp-warn'}">⚠ ${esc(w.file)}: ${esc(w.message)}</div>`).join('');
+
+  document.getElementById('import-step-files').style.display = 'none';
+  document.getElementById('import-box').classList.add('reviewing');
+  importSelected = -1;
+  onImportSetChange();
+  if (importItems.length) selectImportRow(0);
+}
+
+function importTargetSet() {
+  return document.getElementById('imp-set').value;
+}
+
+// Match each converted protocol to an existing one in the target set.
+// Protocol numbers get reused between editions (2026 M404 was CHF, 2027 M404
+// is Septic Shock), so a match needs a similar title too; a protocol that
+// was renumbered (CHF M404 → C310) is still found by its title. Each existing
+// protocol is matched at most once, best score first.
+const titleWords = t => new Set(String(t || '').toLowerCase().replace(IMPORT_CODE_RE, '')
+  .replace(/[^a-z0-9]+/g, ' ').split(' ')
+  .filter(w => w.length > 2 && !['and', 'the', 'with', 'for', 'protocol', 'guideline', 'guidelines'].includes(w)));
+function titleSimilarity(a, b) {
+  const A = titleWords(a), B = titleWords(b);
+  if (!A.size || !B.size) return 0;
+  let both = 0;
+  for (const w of A) if (B.has(w)) both++;
+  return 2 * both / (A.size + B.size);
+}
+
+function onImportSetChange() {
+  const setId = importTargetSet();
+  document.getElementById('imp-newset-wrap').style.display = setId === '__new' ? '' : 'none';
+  const pool = setId === '__new' ? [] : state.protocols.filter(p => p.setId === setId);
+  const pairs = [];
+  importItems.forEach((it, i) => {
+    for (const p of pool) {
+      const sim = titleSimilarity(it.title, p.title);
+      const sameCode = it.code && it.code === codeOf(p.title);
+      // Title similarity dominates; a shared number only breaks near-ties.
+      const score = sameCode ? (sim >= 0.5 ? sim + 0.3 : 0) : (sim >= 0.6 ? sim : 0);
+      if (score) pairs.push({ i, p, score, sameCode });
+    }
+  });
+  pairs.sort((x, y) => y.score - x.score);
+  const usedItem = new Set(), usedProto = new Set();
+  importItems.forEach(it => { it.matchId = null; it.action = 'new'; it.matchNote = ''; });
+  for (const { i, p, sameCode } of pairs) {
+    if (usedItem.has(i) || usedProto.has(p.id)) continue;
+    usedItem.add(i); usedProto.add(p.id);
+    const it = importItems[i];
+    it.matchId = p.id;
+    it.action = 'update';
+    if (!sameCode) it.matchNote = 'renumbered';
+  }
+  // Same number but a different protocol: offer it, but don't default to it.
+  importItems.forEach(it => {
+    if (it.matchId || !it.code) return;
+    const p = pool.find(x => codeOf(x.title) === it.code && !usedProto.has(x.id));
+    if (p) { it.matchId = p.id; it.action = 'new'; it.matchNote = 'number reused'; }
+  });
+  renderImportRows();
+}
+
+function scopeChip(levelId) {
+  const l = state.levels.find(x => x.id.toLowerCase() === levelId) || { name: levelId, color: '#888888' };
+  return `<span class="imp-scope" style="background:${l.color};color:${contrastText(l.color)}">${esc(l.name)}</span>`;
+}
+
+function renderImportRows() {
+  const rows = importItems.map((it, i) => {
+    const match = it.matchId && state.protocols.find(p => p.id === it.matchId);
+    const tooBig = it.content.length > MAX_CONTENT;
+    const warnCount = it.warnings.length + (tooBig ? 1 : 0);
+    const actions = [
+      `<option value="new"${it.action === 'new' ? ' selected' : ''}>Add as new</option>`,
+      match ? `<option value="update"${it.action === 'update' ? ' selected' : ''}>Replace “${esc(match.title.slice(0, 40))}”</option>` : '',
+    ].join('');
+    return `<tr class="${i === importSelected ? 'sel' : ''}${it.include ? '' : ' off'}" onclick="selectImportRow(${i})">
+      <td onclick="event.stopPropagation()"><input type="checkbox" ${it.include ? 'checked' : ''} ${tooBig ? 'disabled' : ''} onchange="importItems[${i}].include=this.checked;renderImportRows();updateImportSummary()"></td>
+      <td>
+        <input type="text" class="imp-title" value="${esc(it.title)}" onclick="event.stopPropagation()" oninput="importItems[${i}].title=this.value">
+        <div class="imp-meta">
+          ${it.section ? esc(it.section) + ' · ' : ''}tags: <input type="text" value="${esc(it.tagsText)}" placeholder="none" style="width:120px;padding:2px 5px;font-size:.72rem" onclick="event.stopPropagation()" oninput="importItems[${i}].tagsText=this.value">
+          ${it.revised ? ' · revised ' + esc(it.revised) : ''}${it.imageCount ? ` · ${it.imageCount} image${it.imageCount > 1 ? 's' : ''}` : ''}
+          ${it.matchNote ? ` · <span style="color:#ffb74d" title="${it.matchNote === 'renumbered' ? 'Matched by title to a protocol with a different number' : 'An existing protocol has this number but a different title'}">${it.matchNote}</span>` : ''}
+          ${warnCount ? ` · <span style="color:${tooBig ? 'var(--red)' : '#ffb74d'}">⚠ ${warnCount}</span>` : ''}
+        </div>
+      </td>
+      <td>${(it.levelsUsed || []).map(scopeChip).join('') || '<span class="imp-meta">—</span>'}</td>
+      <td onclick="event.stopPropagation()"><select onchange="importItems[${i}].action=this.value;updateImportSummary()">${actions}</select></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('imp-rows').innerHTML = rows;
+  document.getElementById('imp-all').checked = importItems.every(it => it.include);
+  updateImportSummary();
+}
+
+function updateImportSummary() {
+  const on = importItems.filter(it => it.include);
+  const upd = on.filter(it => it.action === 'update').length;
+  document.getElementById('imp-summary').textContent =
+    `${importItems.length} protocol${importItems.length === 1 ? '' : 's'} found · ${on.length} selected: ` +
+    `${on.length - upd} new, ${upd} replacing existing`;
+  const go = document.getElementById('imp-go');
+  go.textContent = `Import ${on.length}`;
+  go.disabled = !on.length;
+}
+
+function toggleImportAll(on) {
+  importItems.forEach(it => { if (it.content.length <= MAX_CONTENT) it.include = on; });
+  renderImportRows();
+}
+
+function selectImportRow(i) {
+  importSelected = i;
+  document.querySelectorAll('#imp-rows tr').forEach((tr, k) => tr.classList.toggle('sel', k === i));
+  const it = importItems[i];
+  const notes = [...it.warnings];
+  if (it.content.length > MAX_CONTENT) notes.unshift(`Too large to save (${Math.round(it.content.length / 1024)} KB of ${MAX_CONTENT / 1000} KB). Remove or shrink images in Word and convert again.`);
+  // Show cross-protocol links as plain links in the preview.
+  const md = it.content.replace(/\]\(protocol:@([A-Za-z0-9_-]+)\)/g, '](protocol:$1)').replace(/href="protocol:@/g, 'href="protocol:');
+  document.getElementById('imp-preview').innerHTML =
+    notes.map(n => `<div class="imp-warn">⚠ ${esc(n)}</div>`).join('') +
+    `<div class="imp-meta" style="margin-bottom:8px">From ${esc(it.sourceFile || '')}</div>` +
+    `<div class="preview-body">${renderProtocolContent(md)}</div>`;
+  document.getElementById('imp-preview').scrollTop = 0;
+}
+
+function newProtocolId() {
+  return 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+}
+
+async function runImport() {
+  const chosen = importItems.filter(it => it.include && it.content.length <= MAX_CONTENT);
+  if (!chosen.length) return;
+  const go = document.getElementById('imp-go');
+  const progress = document.getElementById('imp-progress');
+
+  let setId = importTargetSet();
+  const upd = chosen.filter(it => it.action === 'update').length;
+  if (upd && !confirm(`${upd} existing protocol${upd > 1 ? 's' : ''} will be replaced with the imported version. A backup was saved on the server when the file was converted (Restore can bring it back).\n\nContinue?`)) return;
+
+  go.disabled = true;
+  try {
+    if (setId === '__new') {
+      const name = document.getElementById('imp-newset').value.trim();
+      if (!name) { toast('Enter a name for the new set', 'error'); go.disabled = false; return; }
+      const set = await api('POST', '/sets', { name, url: '' });
+      state.sets.push(set);
+      setId = set.id;
+    }
+    const defaultLevel = document.getElementById('imp-level').value || state.levels[0]?.id || 'all';
+    const today = new Date().toISOString().split('T')[0];
+
+    // Decide every id up front so links between imported protocols resolve.
+    const idByCode = new Map();
+    for (const p of state.protocols) {
+      const c = codeOf(p.title);
+      if (p.setId === setId && c && !idByCode.has(c)) idByCode.set(c, p.id);
+    }
+    for (const it of chosen) {
+      it.targetId = it.action === 'update' && it.matchId ? it.matchId : newProtocolId();
+      idByCode.set(it.ref, it.targetId);
+      if (it.code) idByCode.set(it.code, it.targetId);
+    }
+
+    let created = 0, updated = 0, failed = 0, unlinked = 0;
+    for (const [n, it] of chosen.entries()) {
+      progress.textContent = `Saving ${n + 1} of ${chosen.length}…`;
+      // Links come as Markdown [text](protocol:@REF) or, inside tables kept
+      // as HTML, <a href="protocol:@REF">.
+      const content = it.content
+        .replace(/\[([^\]]*)\]\(protocol:@([A-Za-z0-9_-]+)\)/g, (all, text, ref) => {
+          const id = idByCode.get(ref);
+          if (id) return `[${text}](protocol:${id})`;
+          unlinked++;
+          return text;
+        })
+        .replace(/<a href="protocol:@([A-Za-z0-9_-]+)">/g, (all, ref) => {
+          const id = idByCode.get(ref);
+          if (id) return `<a href="protocol:${id}">`;
+          unlinked++;
+          return '<a>';
+        });
+      const existing = it.action === 'update' && state.protocols.find(p => p.id === it.targetId);
+      const tags = it.tagsText.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+      const proto = {
+        title: it.title.trim() || 'Untitled protocol',
+        setId,
+        level: existing ? existing.level : (it.level || defaultLevel),
+        tags: tags.length ? tags : (existing ? existing.tags : []),
+        revised: it.revised || today,
+        content,
+      };
+      try {
+        if (existing) {
+          const saved = await api('PUT', '/protocols/' + existing.id, proto);
+          state.protocols[state.protocols.findIndex(p => p.id === existing.id)] = saved;
+          updated++;
+        } else {
+          const saved = await api('POST', '/protocols', { id: it.targetId, ...proto });
+          state.protocols.push(saved);
+          created++;
+        }
+        it.include = false;
+      } catch (e) {
+        failed++;
+        it.warnings.unshift('Save failed: ' + e.message);
+      }
+    }
+
+    renderList();
+    progress.textContent = '';
+    const msg = `Import complete: ${created} created, ${updated} replaced` +
+      (failed ? `, ${failed} failed` : '') + (unlinked ? ` · ${unlinked} link${unlinked > 1 ? 's' : ''} to protocols not imported became plain text` : '');
+    toast(msg, failed ? 'error' : 'success');
+    if (failed) { showImportReview(); return; }   // leave the failures visible
+    importItems = [];
+    closeImport();
+  } catch (e) {
+    toast('Import failed: ' + e.message, 'error');
+  } finally {
+    go.disabled = false;
+    progress.textContent = '';
+  }
+}
+
+document.getElementById('import-modal').addEventListener('click', e => {
+  // Don't throw away a review in progress on a stray click outside the box.
+  if (e.target === document.getElementById('import-modal') && !importItems.length) closeImport();
+});
+
+async function doImport() {
+  const raw = document.getElementById('import-ta').value.trim();
+  let protos;
+  try { protos = JSON.parse(raw); } catch { toast('Invalid JSON — check your input', 'error'); return; }
+  if (!Array.isArray(protos)) { toast('Expected a JSON array [ ... ]', 'error'); return; }
+
+  let created = 0, updated = 0, failed = 0;
+  for (const p of protos) {
+    if (!p.title) { failed++; continue; }
+    const proto = {
+      title:   p.title,
+      setId:   p.setId   || state.sets[0]?.id || 'set1',
+      level:   p.level   || state.levels[0]?.id || 'emt',
+      tags:    Array.isArray(p.tags) ? p.tags : [],
+      revised: p.revised || new Date().toISOString().split('T')[0],
+      content: p.content || '',
+    };
+    try {
+      const existing = p.id && state.protocols.find(x => x.id === p.id);
+      if (existing) {
+        const saved = await api('PUT', '/protocols/' + existing.id, proto);
+        const idx = state.protocols.findIndex(x => x.id === existing.id);
+        if (idx >= 0) state.protocols[idx] = saved;
+        updated++;
+      } else {
+        if (p.id) proto._requestedId = p.id;
+        const saved = await api('POST', '/protocols', p.id ? { id: p.id, ...proto } : proto);
+        state.protocols.push(saved);
+        created++;
+      }
+    } catch { failed++; }
+  }
+  renderList();
+  closeImport();
+  document.getElementById('import-ta').value = '';
+  toast(`Import complete: ${created} created, ${updated} updated${failed?' ('+failed+' failed)':''}`, failed ? 'error' : 'success');
+}
+
+// ══════════════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════════════
+let toastTimer;
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 3000);
+}
+
+// ══════════════════════════════════════════════════
+// UNSAVED WARN ON UNLOAD
+// ══════════════════════════════════════════════════
+window.addEventListener('beforeunload', e => {
+  if (unsaved) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// ══════════════════════════════════════════════════
+// BOOT
+// ══════════════════════════════════════════════════
+(async () => {
+  if (token) {
+    try {
+      // Validate the stored token against an AUTH-PROTECTED endpoint. Hitting a
+      // public route here (e.g. /api/protocols) would return 200 for a stale
+      // token and wrongly skip the login screen — exactly what happens after a
+      // server restart clears the in-memory token store.
+      const r = await fetch('/api/auth/verify', {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (!r.ok) throw new Error('Token expired');
+      await loadAll();
+      document.getElementById('login-modal').style.display = 'none';
+    } catch {
+      // Stale or invalid token — clear it and show login
+      sessionStorage.removeItem('medcmd_token');
+      token = null;
+      document.getElementById('login-modal').style.display = 'flex';
+    }
+  } else {
+    document.getElementById('login-modal').style.display = 'flex';
+  }
+})();
+</script>
+</body>
+</html>
