@@ -22,7 +22,7 @@
  *   DELETE /api/levels/:id         Delete level
  *   POST   /api/auth               Verify admin password → returns token
  *   PUT    /api/settings           Update settings (password, etc.)
- *   POST   /api/refresh            Trigger a refresh (updates lastRefresh timestamp)
+ *   POST   /api/refresh            Return the current time (writes nothing)
  */
 
 'use strict';
@@ -162,17 +162,11 @@ function getDefaultData() {
 }
 
 // Passwords are hashed with scrypt (memory-hard, brute-force resistant) and a
-// per-password random salt, stored as "scrypt$<salt>$<hash>". Hashes written by
-// older versions (bare SHA-256 + fixed salt) are still verified and get
-// upgraded to scrypt on the next successful login.
+// per-password random salt, stored as "scrypt$<salt>$<hash>".
 function hashPassword(pw) {
   const salt = crypto.randomBytes(16).toString('hex');
   const hash = crypto.scryptSync(String(pw), salt, 64).toString('hex');
   return `scrypt$${salt}$${hash}`;
-}
-
-function legacyHash(pw) {
-  return crypto.createHash('sha256').update(pw + 'medcmd_salt').digest('hex');
 }
 
 function timingSafeHexEqual(aHex, bHex) {
@@ -183,13 +177,11 @@ function timingSafeHexEqual(aHex, bHex) {
 
 function verifyPassword(pw, stored) {
   if (typeof stored !== 'string') return false;
-  if (stored.startsWith('scrypt$')) {
-    const [, salt, hash] = stored.split('$');
-    if (!salt || !hash) return false;
-    const candidate = crypto.scryptSync(String(pw), salt, 64).toString('hex');
-    return timingSafeHexEqual(candidate, hash);
-  }
-  return timingSafeHexEqual(legacyHash(String(pw)), stored);
+  if (!stored.startsWith('scrypt$')) return false;
+  const [, salt, hash] = stored.split('$');
+  if (!salt || !hash) return false;
+  const candidate = crypto.scryptSync(String(pw), salt, 64).toString('hex');
+  return timingSafeHexEqual(candidate, hash);
 }
 
 // ── Brute-force protection for /api/auth (per-IP, in-memory) ──
@@ -313,15 +305,20 @@ function parseFrontMatter(raw) {
   if (!m) return { meta: {}, body: raw };
   const meta = {};
   for (const line of m[1].split(/\r?\n/)) {
-    const kv = line.match(/^([A-Za-z0-9_]+):\s*(.*)$/);
+    const kv = line.match(/^([A-Za-z0-9_]+):(.*)$/);
     if (kv) meta[kv[1].trim().toLowerCase()] = kv[2].trim().replace(/^["']|["']$/g, '');
   }
   return { meta, body: m[2] };
 }
 
 function extractTitle(md) {
-  const m = md.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/m);
-  return m ? m[1].trim() : '';
+  const m = md.match(/^ {0,3}#{1,6}[ \t]+(\S.*)$/m);
+  if (!m) return '';
+  // Drop any closing #'s without a backtracking pattern.
+  const t = m[1].trimEnd();
+  let end = t.length;
+  while (end > 0 && t[end - 1] === '#') end--;
+  return t.slice(0, end).trim();
 }
 
 function titleFromFilename(name) {
@@ -388,11 +385,6 @@ app.post('/api/auth', authLimiter, (req, res) => {
     return res.status(401).json({ error: 'Invalid password' });
   }
   clearAuthFails(req);
-  // Transparently upgrade legacy SHA-256 hashes to scrypt
-  if (!String(data.adminPasswordHash).startsWith('scrypt$')) {
-    data.adminPasswordHash = hashPassword(password);
-    saveData(data);
-  }
   res.json({ token: genToken() });
 });
 
@@ -488,10 +480,8 @@ app.post('/api/backup/restore', requireAuth, upload.single('file'), (req, res) =
 // REFRESH
 // ─────────────────────────────────────────────────
 app.post('/api/refresh', (req, res) => {
-  const data = loadData();
-  data.lastRefresh = new Date().toISOString();
-  saveData(data);
-  res.json({ lastRefresh: data.lastRefresh });
+  // Open to every viewer, so it must not write to the data file.
+  res.json({ lastRefresh: new Date().toISOString() });
 });
 
 // ─────────────────────────────────────────────────

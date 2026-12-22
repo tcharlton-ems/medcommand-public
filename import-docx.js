@@ -212,7 +212,7 @@ function makeTagMatcher(tags) {
 }
 
 // "M406: …", "SB200 - …", "App A: …", "Appendix K: …"
-const CODE_RE = /^\s*([A-Z]{1,3}\s?-?\d{2,4}[A-Z]?|App(?:endix)?\.?\s+[A-Z0-9]{1,2})\s*[:.\-–—]\s*(.+)$/i;
+const CODE_RE = /^\s*([A-Z]{1,3}\s?-?\d{2,4}[A-Z]?|App(?:endix)?\.?\s+[A-Z0-9]{1,2})\s*[:.\-–—]\s*(\S.*)$/i;
 
 // One spelling per protocol number, used for links and for matching
 // against protocols already in MedCommand ("Appendix A" == "APP A").

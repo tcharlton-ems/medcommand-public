@@ -137,7 +137,7 @@ All write endpoints require `Authorization: Bearer <token>` from `POST /api/auth
 | POST | `/api/levels` | Yes | Create level |
 | DELETE | `/api/levels/:id` | Yes | Delete level |
 | PUT | `/api/settings` | Yes | Change password |
-| POST | `/api/refresh` | No | Update lastRefresh timestamp |
+| POST | `/api/refresh` | No | Return the current time (writes nothing) |
 
 ---
 
